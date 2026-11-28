@@ -4,6 +4,7 @@ import bcrypt
 import aiobcrypt
 from jose import JWTError, jwt
 from core.exceptions import AuthenticationException
+import uuid
 
 from core.config import settings
 
@@ -65,11 +66,13 @@ def create_access_token(data: dict) -> str:
     return create_jwt(token_type=ACCESS_TOKEN, token_data=token_data, expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
     
 
-
 def create_refresh_token(data: dict) -> str:
-    """Создание refresh токена."""
-    token_data = {'sub': data['sub']}
-    return create_jwt(token_type=REFRESH_TOKEN, token_data=token_data, expires_delta=timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS))
+    token_data = {'sub': data['sub'], 'jti': str(uuid.uuid4())}
+    return create_jwt(
+        token_type=REFRESH_TOKEN,
+        token_data=token_data,
+        expires_delta=timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+    )
 
 
 def decode_token(token: str) -> dict:

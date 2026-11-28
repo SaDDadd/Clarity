@@ -1,7 +1,8 @@
 from core.exceptions import AuthenticationException, ConflictException
 from core.security import create_access_token, async_hash_password, async_verify_password, create_refresh_token
-from schemas.auth import Token, UserLogin, UserRegister, UserDataForToken
+from schemas.auth import Token, UserLogin, UserRegister
 from core.uow import UnitOfWork
+from models.user import UserModel
 
 
 async def login_user(uow: UnitOfWork, user_data: UserLogin) -> Token:
@@ -30,11 +31,7 @@ async def register_user(uow: UnitOfWork, user_data: UserRegister) -> dict:
     return {'message': 'Пользователь создан!'}
 
 
-async def refresh_tokens(user: UserDataForToken) -> Token:
-    """Выдает новую пару токенов для пользователя."""
+async def refresh_tokens(user: UserModel) -> Token:
     access_token = create_access_token({'sub': user.user_id, 'username': user.username})
     refresh_token = create_refresh_token({'sub': user.user_id})
-    return Token(
-        access_token=access_token,
-        refresh_token=refresh_token
-    )
+    return Token(access_token=access_token, refresh_token=refresh_token)

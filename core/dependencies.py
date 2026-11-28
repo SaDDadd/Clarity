@@ -1,7 +1,7 @@
 from typing import AsyncGenerator
 
-from fastapi import Depends
-from fastapi.security import OAuth2PasswordBearer, HTTPBearer
+from fastapi import Depends, Request
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import AsyncSessionLocal
@@ -9,11 +9,11 @@ from core.exceptions import AuthenticationException
 from core.security import decode_token, ACCESS_TOKEN, REFRESH_TOKEN
 from models.user import UserModel
 from core.uow import UnitOfWork
+from core.config import settings
 
-# oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/api/v1/auth/login')
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/api/v1/auth/login')
 
 #Для проверки в Swagger
-http_bearer = HTTPBearer(auto_error=False)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/api/v1/auth/token')
 
 
@@ -53,7 +53,9 @@ async def current_user(token: str = Depends(oauth2_scheme),
     return await get_user_from_token(token, ACCESS_TOKEN, uow)
 
 
-async def current_user_for_refresh(token: str = Depends(oauth2_scheme),
-                                   uow: UnitOfWork = Depends(get_uow)) -> UserModel: 
-    """Получить актуального пользователя через refresh."""
-    return await get_user_from_token(token, REFRESH_TOKEN, uow)
+async def current_user_for_refresh(request: Request, uow: UnitOfWork = Depends(get_uow)) -> UserModel:
+    """Достаёт refresh-токен из httpOnly cookie и возвращает пользователя."""
+    refresh_token = request.cookies.get(settings.REFRESH_COOKIE_NAME)
+    if not refresh_token:
+        raise AuthenticationException('Refresh токен отсутствует!')
+    return await get_user_from_token(refresh_token, REFRESH_TOKEN, uow)

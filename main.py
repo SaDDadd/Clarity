@@ -48,11 +48,11 @@ app.add_middleware(
     allow_credentials=True # Разрешить передачу учетных данных
 )
 
-app.include_router(router_auth, prefix='/api/v1', dependencies=[Depends(http_bearer)])
-app.include_router(router_projects, prefix='/api/v1', dependencies=[Depends(http_bearer)])
-app.include_router(router_tasks, prefix='/api/v1', dependencies=[Depends(http_bearer)])
-app.include_router(router_invitations, prefix='/api/v1', dependencies=[Depends(http_bearer)])
-app.include_router(router_user, prefix='/api/v1', dependencies=[Depends(http_bearer)])
+app.include_router(router_auth, prefix='/api/v1')
+app.include_router(router_projects, prefix='/api/v1')
+app.include_router(router_tasks, prefix='/api/v1')
+app.include_router(router_invitations, prefix='/api/v1')
+app.include_router(router_user, prefix='/api/v1')
 register_exception_handlers(app)
 add_pagination(app)
 
