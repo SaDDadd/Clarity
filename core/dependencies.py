@@ -11,7 +11,6 @@ from models.user import UserModel
 from core.uow import UnitOfWork
 from core.config import settings
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/api/v1/auth/login')
 
 #Для проверки в Swagger
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/api/v1/auth/token')
