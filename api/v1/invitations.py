@@ -3,18 +3,19 @@ from fastapi import APIRouter, Depends
 from core.dependencies import current_user, get_uow
 from core.uow import UnitOfWork
 from models.user import UserModel
-from schemas.invitation import InvitationCreate, InvitationStatusUpdate
+from schemas.invitation import InvitationCreate, InvitationStatusUpdate, InvitationResponse
 from services.invitation_service import (delete_invitation, get_project_invitations,
                                          get_user_invitations, response_to_invitation,
                                          send_invitation)
 from core.filters import InvitationFilter
 from fastapi_filter import FilterDepends
-from fastapi_pagination import Params
+from fastapi_pagination import Params, Page
+
 
 router = APIRouter()
 
 
-@router.get('/invitations', tags=['Приглашение в проект'],
+@router.get('/invitations', response_model=Page[InvitationResponse], tags=['Приглашение в проект'],
             summary='Список проектов, в которые приглашают пользователя')
 async def user_invitations_endpoint(current_user: UserModel = Depends(current_user),
                                     invitation_filter: InvitationFilter = FilterDepends(InvitationFilter),
@@ -25,7 +26,7 @@ async def user_invitations_endpoint(current_user: UserModel = Depends(current_us
     return await get_user_invitations(uow, current_user.user_id, invitation_filter, params)
 
 
-@router.get('/invitations/project/{project_id}', tags=['Приглашение в проект'],
+@router.get('/invitations/project/{project_id}', response_model=Page[InvitationResponse], tags=['Приглашение в проект'],
             summary='Список приглашений в проект')
 async def project_invitations_endpoint(project_id: int,
                                        current_user: UserModel = Depends(current_user),
@@ -37,7 +38,7 @@ async def project_invitations_endpoint(project_id: int,
     return await get_project_invitations(uow, project_id, current_user.user_id, invitation_filter, params)
 
 
-@router.patch('/invitations/{invitation_id}', tags=['Приглашение в проект'],
+@router.patch('/invitations/{invitation_id}', response_model=dict, tags=['Приглашение в проект'],
               summary='Ответ от пользователя на приглашение в проект')
 async def response_to_invitation_endpoint(invitation_id: int,
                                           invitation_date: InvitationStatusUpdate,
@@ -48,7 +49,7 @@ async def response_to_invitation_endpoint(invitation_id: int,
                                         current_user.user_id)
 
 
-@router.post('/projects/{project_id}/invitations', tags=['Приглашение в проект'],
+@router.post('/projects/{project_id}/invitations', response_model=dict, tags=['Приглашение в проект'],
              summary='Отправка приглашения в проект пользователю')
 async def sending_invitations_endpoint(invitation_data: InvitationCreate, project_id: int,
                                        current_user: UserModel = Depends(current_user),
@@ -58,7 +59,7 @@ async def sending_invitations_endpoint(invitation_data: InvitationCreate, projec
                                  current_user.user_id, invitation_data.message)
 
 
-@router.delete('/invitations/{invitation_id}', tags=['Приглашение в проект'],
+@router.delete('/invitations/{invitation_id}', response_model=dict, tags=['Приглашение в проект'],
                summary='Удаление приглашения')
 async def delete_invitation_endpoint(invitation_id: int,
                                      current_user: UserModel = Depends(current_user),

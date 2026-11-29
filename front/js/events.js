@@ -1,5 +1,16 @@
+// Файл для обработки всех пользовательских событий (клики, ввод и т.д.)
+
+// ==========================================
+// СЕКЦИЯ: Авторизация
+// ==========================================
 elements.loginTab.addEventListener("click", () => setAuthMode("login"));
 elements.registerTab.addEventListener("click", () => setAuthMode("register"));
+[elements.loginTab, elements.registerTab].forEach(tab => tab.addEventListener("keydown", event => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const target = event.key === "Home" ? elements.loginTab : event.key === "End" ? elements.registerTab : tab === elements.loginTab ? elements.registerTab : elements.loginTab;
+    target.click(); target.focus();
+}));
 
 elements.authForm.addEventListener("submit", async event => {
     event.preventDefault();
@@ -19,6 +30,9 @@ elements.authForm.addEventListener("submit", async event => {
 
 elements.logoutButton.addEventListener("click", signOutAccount);
 
+// ==========================================
+// СЕКЦИЯ: Навигация и вкладки
+// ==========================================
 document.querySelectorAll("[data-page]").forEach(item => {
     item.addEventListener("click", event => {
         event.preventDefault();
@@ -44,6 +58,9 @@ document.querySelectorAll("[data-view]").forEach(button => {
     });
 });
 
+// ==========================================
+// СЕКЦИЯ: Модальные окна и формы
+// ==========================================
 elements.closeTaskModal.addEventListener("click", closeTaskModal);
 elements.cancelTaskButton.addEventListener("click", closeTaskModal);
 elements.closeProjectModal.addEventListener("click", closeProjectModal);
@@ -58,6 +75,7 @@ elements.projectMemberSearch.addEventListener("input", () => {
     const projectId = elements.projectForm.dataset.editingId;
     if (!projectId) return;
     clearTimeout(memberSearchTimer);
+    memberSearchVersion++;
     memberSearchTimer = setTimeout(() => {
         renderProjectMemberSearchResults(projectId, elements.projectMemberSearch.value);
     }, 250);
@@ -68,6 +86,7 @@ elements.taskForm.addEventListener("submit", async event => {
     if (elements.taskSubmitButton.disabled) return;
 
     const editingId = elements.taskForm.dataset.editingId;
+    const formVersion = taskFormVersion;
     const accessMode = elements.taskForm.dataset.accessMode;
 
     if (editingId && accessMode === "view") return;
@@ -75,8 +94,7 @@ elements.taskForm.addEventListener("submit", async event => {
     elements.taskSubmitButton.disabled = true;
     try {
         if (editingId && accessMode === "status") {
-            await changeTaskStatus(editingId, elements.taskStatusInput.value);
-            closeTaskModal();
+            if (await changeTaskStatus(editingId, elements.taskStatusInput.value) && formVersion === taskFormVersion) closeTaskModal();
             return;
         }
 
@@ -94,10 +112,8 @@ elements.taskForm.addEventListener("submit", async event => {
             favorite: elements.taskFavoriteInput.checked
         };
 
-        if (editingId) await updateTask(Number(editingId), data);
-        else await createTask(data);
-
-        closeTaskModal();
+        const saved = editingId ? await updateTask(Number(editingId), data) : await createTask(data);
+        if (saved && formVersion === taskFormVersion) closeTaskModal();
     } catch (error) {
         showToast(getErrorMessage(error));
     } finally {
@@ -125,16 +141,16 @@ elements.projectForm.addEventListener("submit", async event => {
     if (elements.projectSubmitButton.disabled) return;
 
     const name = elements.projectNameInput.value.trim();
-    if (!name) return;
+    if (!name) { showToast("Введите название проекта"); return; }
 
     const description = elements.projectDescriptionInput.value.trim();
     const editingId = elements.projectForm.dataset.editingId;
+    const formVersion = projectFormVersion;
     elements.projectSubmitButton.disabled = true;
 
     try {
-        if (editingId) await updateProject(Number(editingId), name, description);
-        else await createProject(name, description);
-        closeProjectModal();
+        const saved = editingId ? await updateProject(Number(editingId), name, description) : await createProject(name, description);
+        if (saved && formVersion === projectFormVersion) closeProjectModal();
     } catch (error) {
         showToast(getErrorMessage(error));
     } finally {
@@ -157,6 +173,9 @@ elements.deleteProjectButton.addEventListener("click", async () => {
     }
 });
 
+// ==========================================
+// СЕКЦИЯ: Поиск, фильтры и сортировка
+// ==========================================
 elements.searchInput.addEventListener("input", () => {
     if (["overview", "my-tasks", "favorites"].includes(currentPage)) renderContent();
 });
@@ -203,6 +222,9 @@ elements.sortSelect.addEventListener("change", () => {
     renderContent();
 });
 
+// ==========================================
+// СЕКЦИЯ: Контекстное меню задачи
+// ==========================================
 elements.taskMenu.querySelectorAll("button").forEach(button => {
     button.addEventListener("click", async () => {
         const taskId = currentTaskMenuId;
@@ -220,6 +242,9 @@ elements.taskMenu.querySelectorAll("button").forEach(button => {
     });
 });
 
+// ==========================================
+// СЕКЦИЯ: Глобальные обработчики
+// ==========================================
 document.addEventListener("click", event => {
     if (!elements.taskMenu.contains(event.target)) closeTaskMenu();
     if (!elements.filterMenu.contains(event.target) && event.target !== elements.filterButton) {
@@ -246,12 +271,15 @@ document.addEventListener("keydown", event => {
         closeAllFloatingMenus();
     }
 
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    if (!activeDialog() && currentUser && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         elements.searchInput.focus();
     }
 });
 
+// ==========================================
+// СЕКЦИЯ: Вспомогательные кнопки
+// ==========================================
 elements.helpButton.addEventListener("click", () => {
     alert("Tasker: создавайте проекты и задачи, перетаскивайте карточки между колонками и используйте Ctrl+K для поиска.");
 });
@@ -281,17 +309,13 @@ if (window.matchMedia) {
 }
 
 window.addEventListener("tasker:unauthorized", () => {
-    clearLocalWorkspace();
-    currentUser = null;
-    settings = { ...DEFAULT_SETTINGS };
-    user = { ...DEFAULT_USER };
-    closeTaskModal();
-    closeProjectModal();
-    closeMembersModal();
-    showAuthScreen("login");
+    signOutAccount();
     showToast("Сессия истекла. Войдите снова.");
 });
 
+// ==========================================
+// СЕКЦИЯ: Окно участников проекта (FAB)
+// ==========================================
 elements.membersFab.addEventListener("click", openMembersModal);
 elements.closeMembersModal.addEventListener("click", closeMembersModal);
 elements.membersCloseButton.addEventListener("click", closeMembersModal);
@@ -302,7 +326,7 @@ elements.membersModal.addEventListener("click", event => {
 
 elements.membersAddButton.addEventListener("click", () => {
     const project = getCurrentProject();
-    if (!project || !isProjectAdmin(project)) return;
+    if (!project || !canManageProject(project)) return;
     closeMembersModal();
     openProjectModal(project.id);
 });

@@ -7,31 +7,19 @@ from schemas.invitation import InvitationResponse
 from schemas.common import InvitationAction
 from core.uow import UnitOfWork
 from cache.cache_keys import project_key, user_projects_key, user_invitations_pattern
-from cache.cache_service import delete_cache
+from cache.cache_service import delete_cache, delete_cache_by_pattern
 from core.filters import InvitationFilter
 from fastapi_pagination import Page, Params
 
 
 async def get_user_invitations(uow: UnitOfWork, current_user_id: int,
-                    invitation_filter: InvitationFilter | None = None, params: Params | None = None) -> Page[dict]:
+                    invitation_filter: InvitationFilter | None = None, params: Params | None = None) -> Page[InvitationResponse]:
     """Приглашения пользователя с project_name."""
-    rows = await uow.invitation.get_invitation_by_user_with_project(current_user_id, invitation_filter, params)
-    result = []
-    for invitation, project_name in rows.items:
-        data = InvitationResponse.model_validate(invitation).model_dump(mode='json')
-        data['project_name'] = project_name
-        result.append(data)
-    return Page[InvitationResponse](
-        items=result,
-        total=rows.total,
-        page=rows.page,
-        size=rows.size,
-        pages=rows.pages
-    )
-
+    return await uow.invitation.get_invitation_by_user_with_project(current_user_id, invitation_filter, params)
+    
 
 async def get_project_invitations(uow: UnitOfWork, project_id: int, current_user_id: int,
-                                  invitation_filter: InvitationFilter | None = None, params: Params | None = None) -> Page[dict]:
+                                  invitation_filter: InvitationFilter | None = None, params: Params | None = None) -> Page[InvitationResponse]:
     """Возвращает приглашения проекта с учётом прав доступа."""
     if not await uow.project.get_project_by_id(project_id):
         raise NotFoundException('Проект не найден!')
@@ -39,20 +27,7 @@ async def get_project_invitations(uow: UnitOfWork, project_id: int, current_user
         raise PermissionDeniedException('Данного пользователя нет в проекте!')
     if not await uow.project.is_user_admin_or_curator(project_id, current_user_id):
         raise PermissionDeniedException('Не админ и не куратор не может смотреть приглашения в проект!')
-    rows = await uow.invitation.get_invitation_for_project_pagination(project_id, invitation_filter, params)
-    serialized = []
-    for invitation, username in rows.items:
-        """Формируем ответ для каждого приглашения."""
-        data = InvitationResponse.model_validate(invitation).model_dump(mode='json')
-        data['invitee_username'] = username
-        serialized.append(data)
-    return Page[InvitationResponse](
-        items=serialized,
-        total=rows.total,
-        page=rows.page,
-        size=rows.size,
-        pages=rows.pages
-    )
+    return await uow.invitation.get_invitation_for_project_pagination(project_id, invitation_filter, params)
 
 
 async def response_to_invitation(uow: UnitOfWork, invitation_id: int, action: InvitationAction, current_user_id: int) -> dict:
@@ -76,6 +51,7 @@ async def response_to_invitation(uow: UnitOfWork, invitation_id: int, action: In
         await delete_cache(project_key(project_id))
         await delete_cache(user_projects_key(invitee_id, 'all'))
         await delete_cache(user_projects_key(invitee_id, 'admin'))
+        await delete_cache_by_pattern(user_invitations_pattern(invitee_id))
     return {'message': f'Приглашение {action.value}!'}
 
 
@@ -88,6 +64,8 @@ async def send_invitation(uow: UnitOfWork, project_id: int, user_id: int, curren
         raise PermissionDeniedException('Вы не состоите в проекте!')
     if not await uow.user.get_by_id(user_id):
         raise NotFoundException('Пользователь не найден!')
+    if not await uow.project.is_user_admin_or_curator(project_id, current_user_id):
+        raise PermissionDeniedException('Только администратор или куратор может приглашать пользователей!')
     if current_user_id == user_id:
         raise InvalidInvitationStateException('Нельзя пригласить самого себя!')
     if await uow.project.is_user_in_project(project_id, user_id):

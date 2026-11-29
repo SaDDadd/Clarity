@@ -1,19 +1,24 @@
+// Файл для преобразования данных между форматами бэкенда и фронтенда
+
+// Преобразование профиля пользователя
 function mapProfileFromServer(profile) {
     const nickname = cleanNickname(profile?.username || "Пользователь");
     const mapped = {
-        id: Number(profile?.user_id),
+        id: Number(profile?.user_id ?? profile?.id),
         username: nickname,
         nickname,
         name: nickname,
         email: String(profile?.email || ""),
-        createdAt: profile?.created_date || null
+        createdAt: profile?.created_date || profile?.createdAt || null
     };
+    if (!Number.isInteger(mapped.id) || mapped.id <= 0) throw new Error("Некорректный ID пользователя");
     currentUser = mapped;
     user = { ...DEFAULT_USER, ...mapped };
     userCache.set(mapped.id, nickname);
     return mapped;
 }
 
+// Преобразование задачи с сервера
 function mapTaskFromServer(task) {
     const rawStatus = String(task?.task_status || task?.status || "pending");
     return {
@@ -27,10 +32,11 @@ function mapTaskFromServer(task) {
         status: statusFromBackend[rawStatus] || "todo",
         favorite: Boolean(task?.task_favorite),
         createdAt: task?.created_date || null,
-        updatedAt: task?.updated_date || task?.created_date || null
+        updatedAt: task?.update_date || task?.created_date || null
     };
 }
 
+// Преобразование задачи для отправки на сервер
 function mapTaskToServer(payload) {
     const result = {
         title: String(payload.title || "").trim(),
@@ -44,12 +50,15 @@ function mapTaskToServer(payload) {
     return result;
 }
 
+// Преобразование проекта с сервера
 function mapProjectFromServer(project) {
     const adminId = Number(project?.admin_id ?? project?.adminId);
     const members = Array.isArray(project?.members) ? project.members : [];
-    const memberIds = members
-        .map(member => Number(member?.user_id ?? member?.id))
-        .filter(id => Number.isInteger(id) && id !== adminId);
+    const memberIds = [
+        ...(Array.isArray(project?.member_ids) ? project.member_ids : []),
+        ...members.map(member => member?.user_id ?? member?.id)
+    ].map(Number)
+        .filter(id => Number.isInteger(id) && id > 0 && id !== adminId);
 
     return {
         id: Number(project?.project_id ?? project?.id),
@@ -64,10 +73,12 @@ function mapProjectFromServer(project) {
     };
 }
 
+// Получение ID приглашения
 function getInvitationId(invitation) {
     return Number(invitation?.invitation_id ?? invitation?.id);
 }
 
+// Преобразование приглашения с сервера
 function mapInvitation(invitation) {
     return {
         id: getInvitationId(invitation),

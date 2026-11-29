@@ -108,6 +108,7 @@ async def get_project_info(uow: UnitOfWork, project_id: int, user_id: int) -> di
             {
                 'user_id': m.user_id,
                 'role': m.role_project,
+                'username': m.username,
                 'joined_date': m.joined_date.isoformat() if m.joined_date else None
             }
             for m in members
@@ -127,11 +128,14 @@ async def get_user_projects(uow: UnitOfWork, current_user_id: int, project_filte
         role = await uow.project.get_user_role_in_project(project.project_id, current_user_id)
         if role is None:
             role = 'member'
+        info = await uow.project.get_project_all_info(project.project_id)
+        member_ids = [m.user_id for m in info['members'] if m.user_id != project.admin_id]
         result.append(UserProjectResponse(
             project_id=project.project_id,
             project_name=project.project_name,
             project_description=project.project_description or '',
             admin_id=project.admin_id,
+            member_ids=member_ids,
             role=role
         ))
     return Page[UserProjectResponse](
@@ -149,7 +153,7 @@ async def get_project_members(uow: UnitOfWork, project_id: int, user_id: int,
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Проект не найден!')
     if not await uow.project.is_user_in_project(project_id, user_id):
-        raise ConflictException('Пользователь не состоит в проекте!')
+        raise PermissionDeniedException('Пользователь не состоит в проекте!')
     result = await uow.project.get_all_project_participants(project_id, user_filter, params)
     items = [UserSearchResponse.model_validate(project).model_dump(mode='json') for project in result.items]
     return Page(
@@ -222,6 +226,9 @@ async def delete_project(uow: UnitOfWork, project_id: int, user_id: int) -> dict
     for i in member_ids:
         """Инвалидируем кэш проектов."""
         await delete_cache_by_pattern(user_projects_pattern(i))
+    for iid in invitee_ids:
+        """Инвалидируем кэш проектов."""
+        await delete_cache_by_pattern(user_invitations_pattern(iid))
     return {'message': 'Проект успешно удален!'}
 
 

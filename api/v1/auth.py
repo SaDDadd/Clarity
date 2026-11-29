@@ -8,6 +8,7 @@ from models.user import UserModel
 from schemas.auth import AccessToken, UserLogin, UserRegister
 from services.auth_service import login_user, register_user, refresh_tokens
 
+
 router = APIRouter()
 
 _COOKIE_MAX_AGE = settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60

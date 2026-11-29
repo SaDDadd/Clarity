@@ -8,7 +8,7 @@ from cache.cache_keys import (user_key, user_all_pattern, user_projects_pattern,
                                 user_invitations_pattern, project_all_pattern, project_key, TTL_USER,
                                 user_tasks_pattern, project_invitations_key, task_comments_list_key)
 from cache.cache_service import (set_cache, get_cache, delete_cache, delete_cache_by_pattern)
-from fastapi_pagination import Page, Params
+from fastapi_pagination import Params
 
 
 async def update_user_username(uow: UnitOfWork, user_data: UpdateUsernameRequest, current_user_id: int) -> dict:
@@ -60,6 +60,14 @@ async def search_by_username(uow: UnitOfWork, search_user: str, current_user_use
     return await uow.user.search_by_username(search_user, params)
 
 
+async def get_user_by_id(uow: UnitOfWork, user_id: int, current_user_id: int) -> UserSearchResponse:
+    """Получить публичную карточку пользователя."""
+    user = await uow.user.get_by_id(user_id)
+    if user is None:
+        raise NotFoundException('Пользователь не найден!')
+    return user
+
+
 async def get_profile_info(current_user: UserModel) -> dict:
     """Возвращает данные текущего пользователя."""
     key = user_key(current_user.user_id)
@@ -78,7 +86,7 @@ async def update_user_password(uow: UnitOfWork, user_data: UpdatePasswordRequest
         raise LackOfInformationException('Не указан новый пароль!')
     password = update_data['password']
     if len(password) < 8 or len(password) > 30:
-        raise LackOfInformationException('Пароль должен быть от 8 до 50 символов!')
+        raise LackOfInformationException('Пароль должен быть от 8 до 30 символов!')
     hashed_password = await async_hash_password(password)
     await uow.user.update_password(current_user_id, hashed_password)
     await delete_cache(user_key(current_user_id))
@@ -113,11 +121,9 @@ async def delete_profile(uow: UnitOfWork, current_user_id: int) -> dict:
         if inv.project_id not in project_ids:
             invited_project_ids.add(inv.project_id)
     sent_invitations = await uow.invitation.get_pending_invitations_by_inviter(current_user_id)
-    sent_project_ids = {inv.project_id for inv in sent_invitations}
     sent_invitee_ids = {inv.invitee_id for inv in sent_invitations}
-    project_invitation_ids = sent_project_ids | invited_project_ids
     invitee_ids_to_invalidate = affected_invitee_ids | sent_invitee_ids
-    comment_locations = await uow.task.get_task_comment_locations_by_author(current_user_id)
+    comment_locations = await uow.comment.get_task_comment_locations_by_author(current_user_id)
     await uow.project.unassign_all_tasks_from_user(current_user_id)
     for project in admin_projects:
         """Передаём администрирование или удаляем проект."""
@@ -137,6 +143,10 @@ async def delete_profile(uow: UnitOfWork, current_user_id: int) -> dict:
     for pid, tid in comment_locations:
         """Инвалидируем кэш комментариев задач."""
         await delete_cache(task_comments_list_key(pid, tid))
+    for iid in invitee_ids_to_invalidate:
+        await delete_cache_by_pattern(user_invitations_pattern(iid))
+    await delete_cache(user_key(current_user_id))
+    await delete_cache_by_pattern(user_all_pattern(current_user_id))
     await delete_cache(user_key(current_user_id))
     await delete_cache_by_pattern(user_all_pattern(current_user_id))
     return {'message': 'Профиль удален!'}
