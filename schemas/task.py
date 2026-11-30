@@ -30,13 +30,8 @@ class TaskResponse(TaskBase):
     task_id: int
     project_id: int
     assigned_to: int | None
+    is_favorite: bool = False
+    is_favorite: bool = False
     created_date: datetime.datetime
     update_date: datetime.datetime | None = None
     model_config = ConfigDict(from_attributes=True)
-
-class FavoriteTasks(BaseModel):
-    title: str | None = Field(default=None, min_length=1, max_length=150)
-    task_description: str | None = Field(default=None, max_length=1000)
-    task_status: TaskStatus | None = None
-    assigned_to: int | None = None
-    deadline: datetime.date | None = None

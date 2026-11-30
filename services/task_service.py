@@ -11,12 +11,22 @@ from core.filters import TaskFilter
 from fastapi_pagination import Page, Params
 
 
+async def _serialize_tasks(uow: UnitOfWork, user_id: int, tasks) -> list[dict]:
+    """Сериализует задачи с флагом is_favorite."""
+    task_ids = [t.task_id for t in tasks]
+    fav_ids = await uow.task.get_favorite_task_ids(user_id, task_ids)
+    items: list[dict] = []
+    for t in tasks:
+        item = TaskResponse.model_validate(t).model_dump(mode='json')
+        item['is_favorite'] = t.task_id in fav_ids
+        items.append(item)
+    return items
+
+
 async def update_task(uow: UnitOfWork, project_id: int, task_id: int, current_user_id: int,
                       task: TaskUpdate) -> dict:
     """Обновляет задачу."""
     update_data = task.model_dump(exclude_unset=True)
-    if 'task_favorite' in update_data and update_data['task_favorite'] is None:
-        raise LackOfInformationException('Флаг избранного не может быть null!')
     if 'task_status' in update_data:
         if update_data['task_status'] is None:
             raise LackOfInformationException('Статус задачи не может быть null!')
@@ -38,7 +48,6 @@ async def update_task(uow: UnitOfWork, project_id: int, task_id: int, current_us
     if not (is_performer or is_admin_or_curator):
         raise PermissionDeniedException('Задачу могут обновлять только админ, куратор или назначенный исполнитель!')
     if not is_admin_or_curator:
-        """Ограничиваем поля, доступные исполнителю без прав администратора."""
         restricted = {'deadline', 'assigned_to', 'task_priority'} & set(update_data.keys())
         if restricted:
             raise PermissionDeniedException('Только администратор или куратор может менять дедлайн, исполнителя и приоритет задачи!')
@@ -65,28 +74,15 @@ async def update_task(uow: UnitOfWork, project_id: int, task_id: int, current_us
 
 
 async def get_project_tasks(uow: UnitOfWork, project_id: int, current_user_id: int,
-                                task_filter: TaskFilter | None = None, params: Params | None = None) -> Page[dict]:
+                            task_filter: TaskFilter | None = None,
+                            params: Params | None = None) -> Page[TaskResponse]:
     """Возвращает все задачи проекта."""
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Данного проекта не существует!')
     if not await uow.project.is_user_in_project(project_id, current_user_id):
         raise PermissionDeniedException('Пользователя нет в проекте!')
     data = await uow.task.get_project_tasks(project_id, task_filter, params)
-    items = [TaskResponse.model_validate(task).model_dump(mode='json') for task in data.items]
-    return Page[TaskResponse](
-        items=items,
-        total=data.total,
-        page=data.page,
-        size=data.size,
-        pages=data.pages
-    )
-
-
-async def get_all_user_tasks(uow: UnitOfWork, current_user_id: int, task_filter: TaskFilter | None = None, 
-                             params: Params | None = None) -> Page[dict]:
-    """Получить все задачи пользователя."""
-    data = await uow.task.get_all_tasks_for_user(current_user_id, task_filter, params)
-    items = [TaskResponse.model_validate(t).model_dump(mode='json') for t in data.items]
+    items = await _serialize_tasks(uow, current_user_id, data.items)
     return Page[TaskResponse](
         items=items, 
         total=data.total, 
@@ -95,12 +91,28 @@ async def get_all_user_tasks(uow: UnitOfWork, current_user_id: int, task_filter:
         pages=data.pages
     )
 
+
+async def get_all_user_tasks(uow: UnitOfWork, current_user_id: int,
+                             task_filter: TaskFilter | None = None,
+                             params: Params | None = None) -> Page[TaskResponse]:
+    """Получить все задачи пользователя."""
+    data = await uow.task.get_all_tasks_for_user(current_user_id, task_filter, params)
+    items = await _serialize_tasks(uow, current_user_id, data.items)
+    return Page[TaskResponse](
+        items=items, 
+        total=data.total, 
+        page=data.page, 
+        size=data.size, 
+        pages=data.pages
+    )
+
+
 async def get_favorite_tasks(uow: UnitOfWork, current_user_id: int, task_filter: TaskFilter | None = None,
-                             params: Params | None = None) -> Page[dict]:
+                             params: Params | None = None) -> Page[TaskResponse]:
     """Получить избранные задачи пользователя."""
     data = await uow.task.get_favorite_tasks_for_user(current_user_id, task_filter, params)
-    items = [FavoriteTasks.model_validate(t).model_dump(mode='json') for t in data.items]
-    return Page[FavoriteTasks](
+    items = await _serialize_tasks(uow, current_user_id, data.items)
+    return Page[TaskResponse](
         items=items,
         total=data.total,
         page=data.page,
@@ -120,17 +132,23 @@ async def get_task_info(uow: UnitOfWork, project_id: int, current_user_id: int, 
     key = task_key(project_id, task_id)
     cached = await get_cache(key)
     if cached is not None:
-        return cached
-    result = await uow.task.get_task_by_id(task_id)
-    await set_cache(key, result, TTL_TASK)
-    return result
+        data = dict(cached)
+    else:
+        task = await uow.task.get_task_by_id(task_id)
+        if task is None:
+            raise NotFoundException('Задачи нет в проекте!')
+        data = TaskResponse.model_validate(task).model_dump(mode='json')
+        data['is_favorite'] = False
+        await set_cache(key, data, TTL_TASK)
+    data['is_favorite'] = await uow.task.is_favorite(current_user_id, project_id, task_id)
+    return data
 
 
 async def get_tasks_user(uow: UnitOfWork, current_user_id: int, task_filter: TaskFilter | None = None, 
                          params: Params | None = None) -> Page[dict]:
     """Возвращает все задачи, назначенные на пользователя."""
     data = await uow.task.get_tasks_by_user(current_user_id, task_filter, params)
-    items = [TaskResponse.model_validate(task).model_dump(mode='json') for task in data.items]
+    items = await _serialize_tasks(uow, current_user_id, data.items)
     return Page[TaskResponse](
         items=items,
         total=data.total,
@@ -140,9 +158,17 @@ async def get_tasks_user(uow: UnitOfWork, current_user_id: int, task_filter: Tas
     )
 
 
-async def get_favorite_tasks_user(uow: UnitOfWork, current_user_id: int, task_filter: TaskFilter | None = None,
-                                  params: Params | None = None) -> Page[dict]:
-    """Возращает все избранные задачи пользователя."""
+async def toggle_favorite(uow: UnitOfWork, project_id: int, task_id: int,
+                          current_user_id: int) -> dict:
+    """Переключает избранное для конкретного пользователя."""
+    if await uow.project.get_project_by_id(project_id) is None:
+        raise NotFoundException('Данного проекта не существует!')
+    if not await uow.project.is_user_in_project(project_id, current_user_id):
+        raise PermissionDeniedException('Текущего пользователя нет в проекте!')
+    if not await uow.task.is_task_in_project(project_id, task_id):
+        raise NotFoundException('Задачи нет в проекте!')
+    is_favorite = await uow.task.toggle_favorite(current_user_id, project_id, task_id)
+    return {"message": "Избранное обновлено!", "is_favorite": is_favorite}
 
 
 async def change_status(uow: UnitOfWork, project_id: int, task_id: int, current_user_id: int,

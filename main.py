@@ -13,7 +13,7 @@ import uvicorn
 from cache.redis_client import close_redis_client, redis_health
 from core.database import engine
 from core.config import settings
-from core.dependencies import get_db, http_bearer
+from core.dependencies import get_db
 from core.exceptions import register_exception_handlers
 from fastapi_pagination import add_pagination
 

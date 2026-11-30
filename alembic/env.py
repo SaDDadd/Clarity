@@ -15,7 +15,7 @@ from models.task import TaskModel
 from models.project_members import ProjectMemberModel
 from models.project_invitations import ProjectInvitationModel
 from models.task_comments import TaskCommentsModel
-from models.task_favorites import TaskFavorites
+from models.task_favorites import TaskFavoritesModel
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
