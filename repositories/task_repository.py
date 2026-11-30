@@ -2,10 +2,10 @@ from sqlalchemy import select, update, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.task import TaskModel
-from models.task_comments import TaskCommentsModel
+from models.task_favorites import TaskFavorites
 from models.project_members import ProjectMemberModel
 from schemas.task import TaskCreate
-from core.filters import TaskFilter, CommentFilter
+from core.filters import TaskFilter
 from fastapi_pagination import Page, Params
 from fastapi_pagination.ext.sqlalchemy import apaginate
 
@@ -88,15 +88,14 @@ class TaskRepository:
 
 
     async def get_favorite_tasks_for_user(self, user_id: int, filter: TaskFilter | None,
-                                          params: Params | None = None) -> Page[TaskModel]:
+                                          params: Params | None = None) -> Page[TaskFavorites]:
         """Получить избранные задачи."""
-        query = select(TaskModel).join(
-            ProjectMemberModel, ProjectMemberModel.project_id == TaskModel.project_id
+        query = select(TaskFavorites).join(
+            ProjectMemberModel, ProjectMemberModel.project_id == TaskFavorites.project_id
         ).where(
-            ProjectMemberModel.user_id == user_id,
-            TaskModel.task_favorite.is_(True)
+            TaskFavorites.user_id == user_id,
         ).order_by(
-            TaskModel.task_id
+            TaskFavorites.task_id
         )
         if filter: 
             query = filter.filter(query)

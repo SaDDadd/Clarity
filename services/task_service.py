@@ -2,7 +2,7 @@ import datetime
 
 from core.exceptions import (InvalidDeadlineException, NotFoundException,
     PermissionDeniedException, LackOfInformationException)
-from schemas.task import TaskResponse, TaskCreate, TaskUpdate
+from schemas.task import TaskResponse, TaskCreate, TaskUpdate, FavoriteTasks
 from schemas.common import TaskStatus
 from core.uow import UnitOfWork
 from cache.cache_keys import task_key, TTL_TASK, project_tasks_key, user_tasks_pattern, task_comments_list_key
@@ -99,8 +99,8 @@ async def get_favorite_tasks(uow: UnitOfWork, current_user_id: int, task_filter:
                              params: Params | None = None) -> Page[dict]:
     """Получить избранные задачи пользователя."""
     data = await uow.task.get_favorite_tasks_for_user(current_user_id, task_filter, params)
-    items = [TaskResponse.model_validate(t).model_dump(mode='json') for t in data.items]
-    return Page[TaskResponse](
+    items = [FavoriteTasks.model_validate(t).model_dump(mode='json') for t in data.items]
+    return Page[FavoriteTasks](
         items=items,
         total=data.total,
         page=data.page,
@@ -138,6 +138,11 @@ async def get_tasks_user(uow: UnitOfWork, current_user_id: int, task_filter: Tas
         size=data.size,
         pages=data.pages
     )
+
+
+async def get_favorite_tasks_user(uow: UnitOfWork, current_user_id: int, task_filter: TaskFilter | None = None,
+                                  params: Params | None = None) -> Page[dict]:
+    """Возращает все избранные задачи пользователя."""
 
 
 async def change_status(uow: UnitOfWork, project_id: int, task_id: int, current_user_id: int,
