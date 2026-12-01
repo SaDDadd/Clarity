@@ -1,4 +1,4 @@
-from core.exceptions import ConflictException, LackOfInformationException, NotFoundException
+from core.exceptions import ConflictException, NotFoundException
 from core.uow import UnitOfWork
 from schemas.user import (UserResponse, UpdateUsernameRequest, UpdateEmailRequest, 
                           UpdatePasswordRequest, UserSearchResponse)
@@ -17,11 +17,7 @@ async def update_user_username(uow: UnitOfWork, user_data: UpdateUsernameRequest
     if not user:
         raise NotFoundException('Пользователь не найден!')
     update_data = user_data.model_dump(exclude_unset=True)
-    if not update_data or update_data.get('username') is None:
-        raise LackOfInformationException('Не указано новое имя пользователя!')
     username = update_data['username'].strip()
-    if len(username) == 0 or len(username) > 50:
-        raise LackOfInformationException('Имя не может быть пустым или превышать 50 символов!')
     if await uow.user.check_user_exists_by_username_excluding_current(username, current_user_id):
         raise ConflictException('Пользователь с таким именем уже существует!')
     await uow.user.update_username(current_user_id, username)
@@ -38,11 +34,7 @@ async def update_user_email(uow: UnitOfWork, user_data: UpdateEmailRequest, curr
     if not user:
         raise NotFoundException('Пользователь не найден!')
     update_data = user_data.model_dump(exclude_unset=True)
-    if not update_data or update_data.get('email') is None:
-        raise LackOfInformationException('Не указан новый email!')
-    email = str(update_data['email'])
-    if len(email) == 0 or len(email) > 100:
-        raise LackOfInformationException('Email не может быть пустым или превышать 100 символов!')
+    email = str(update_data['email'])                   
     if await uow.user.check_user_exists_by_email_excluding_current(email, current_user_id):
         raise ConflictException('Пользователь с таким email уже существует!')
     await uow.user.update_email(current_user_id, email)
@@ -50,17 +42,13 @@ async def update_user_email(uow: UnitOfWork, user_data: UpdateEmailRequest, curr
     return {'message': 'Email пользователя обновлено!'}
 
 
-async def search_by_username(uow: UnitOfWork, search_user: str, current_user_username: str, 
+async def search_by_username(uow: UnitOfWork, search_user: str, 
                              params: Params | None = None):
     """Поиск пользователя по имени."""
-    if len(search_user) == 0:
-        raise NotFoundException('Нельзя найти пользователя, введите ник!')
-    if search_user == current_user_username:
-        raise ConflictException('Нельзя искать самого себя!')
     return await uow.user.search_by_username(search_user, params)
 
 
-async def get_user_by_id(uow: UnitOfWork, user_id: int, current_user_id: int) -> UserSearchResponse:
+async def get_user_by_id(uow: UnitOfWork, user_id: int) -> UserSearchResponse:
     """Получить публичную карточку пользователя."""
     user = await uow.user.get_by_id(user_id)
     if user is None:
@@ -82,11 +70,7 @@ async def get_profile_info(current_user: UserModel) -> dict:
 async def update_user_password(uow: UnitOfWork, user_data: UpdatePasswordRequest, current_user_id: int) -> dict:
     """Изменить пароль пользователя."""
     update_data = user_data.model_dump(exclude_unset=True)
-    if not update_data or update_data.get('password') is None:
-        raise LackOfInformationException('Не указан новый пароль!')
     password = update_data['password']
-    if len(password) < 8 or len(password) > 30:
-        raise LackOfInformationException('Пароль должен быть от 8 до 30 символов!')
     hashed_password = await async_hash_password(password)
     await uow.user.update_password(current_user_id, hashed_password)
     await delete_cache(user_key(current_user_id))

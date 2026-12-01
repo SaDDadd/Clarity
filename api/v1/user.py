@@ -38,18 +38,15 @@ async def get_profile_endpoint(current_user: UserModel = Depends(current_user)):
 
 
 @router.get('/users/search', response_model = Page[UserSearchResponse], tags=['Пользователи'], summary='Поиск пользователя по нику')
-async def search_users(search_user: str, current_user: UserModel = Depends(current_user), 
-                       params: Params = Depends(), uow: UnitOfWork = Depends(get_uow)):
+async def search_users(search_user: str, params: Params = Depends(), uow: UnitOfWork = Depends(get_uow)):
     """Поиск пользователей."""
-    # добавить пагинацию
-    return await search_by_username(uow, search_user, current_user.username, params)
+    return await search_by_username(uow, search_user, params)
 
 
 @router.get('/users/{user_id}', response_model=UserSearchResponse, tags=['Пользователи'], summary='Получить пользователя по ID')
-async def get_user_by_id_endpoint(user_id: int, current_user: UserModel = Depends(current_user),
-                                  uow: UnitOfWork = Depends(get_uow)):
+async def get_user_by_id_endpoint(user_id: int, uow: UnitOfWork = Depends(get_uow)):
     """Возвращает публичную карточку пользователя (id, username, email)."""
-    return await get_user_by_id(uow, user_id, current_user.user_id)
+    return await get_user_by_id(uow, user_id)
 
 
 @router.patch('/profile/password', response_model=dict, tags=['Изменения профиля'],

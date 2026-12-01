@@ -1,6 +1,5 @@
 from core.uow import UnitOfWork
-from core.exceptions import NotFoundException, PermissionDeniedException, ConflictException, \
-                            LackOfInformationException
+from core.exceptions import NotFoundException, PermissionDeniedException, ConflictException
 from cache.cache_keys import task_comments_list_key
 from cache.cache_service import delete_cache
 from core.filters import CommentFilter
@@ -22,11 +21,6 @@ async def update_comment(uow: UnitOfWork, project_id: int, task_id: int, comment
         raise NotFoundException('Комментарий не найден!')
     if comment.project_id != project_id or comment.task_id != task_id:
         raise ConflictException('Данные не подходят!')
-    is_admin_or_curator = await uow.project.is_user_admin_or_curator(project_id, current_user_id)
-    if not (is_admin_or_curator or comment.author_id == current_user_id):
-        raise PermissionDeniedException('Только админ, куратор или автор комментария могут изменить комментарий!')
-    if len(message) > 1000:
-        raise LackOfInformationException('Длина комментария не может быть больше 1000 символов!')
     if message == comment.comment_text:
         return {'message': 'Комментарий не изменился!'}
     await uow.comment.update_comment(comment_id, message)
@@ -83,10 +77,6 @@ async def delete_task_comment(uow: UnitOfWork, project_id: int, task_id: int, co
         raise NotFoundException('Комментарий не найден!')
     if comment_info.project_id != project_id or comment_info.task_id != task_id:
         raise ConflictException('Данные не подходят!')
-    author_id = comment_info.author_id
-    is_admin_or_curator = await uow.project.is_user_admin_or_curator(project_id, current_user_id)
-    if not (is_admin_or_curator or (author_id is not None and author_id == current_user_id)):
-        raise PermissionDeniedException('Не админ и не создатель комментария не может его удалить!')
     await uow.comment.delete_comment(comment_id)
     await delete_cache(task_comments_list_key(project_id, task_id))
     return {'message': 'Комментарий удален!'}

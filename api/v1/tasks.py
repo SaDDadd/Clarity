@@ -32,7 +32,6 @@ async def get_tasks_user_endpoint(current_user: UserModel = Depends(current_user
                                   params: Params = Depends(),
                                   uow: UnitOfWork = Depends(get_uow)):
     """Возвращает все задачи, назначенные на текущего пользователя."""
-    # добавить фильтраию и пагинацию
     return await get_tasks_user(uow, current_user.user_id, task_filter, params)
 
 
@@ -42,7 +41,6 @@ async def get_all_user_tasks_endpoint(current_user: UserModel = Depends(current_
                                       params: Params = Depends(),
                                       uow: UnitOfWork = Depends(get_uow)):
     """Получить все задачи пользователя."""
-    # добавить фильтрацию и пагинацию
     return await get_all_user_tasks(uow, current_user.user_id, task_filter, params)
 
 
@@ -52,7 +50,6 @@ async def get_favorite_tasks_endpoint(current_user: UserModel = Depends(current_
                                       params: Params = Depends(),
                                       uow: UnitOfWork = Depends(get_uow)):
     """Получить все избранные задачи пользователя."""
-    # добавить фильтрацию и пагинацию
     return await get_favorite_tasks(uow, current_user.user_id, task_filter, params)
 
 
@@ -72,7 +69,6 @@ async def get_project_tasks_endpoint(project_id: int,
                                      params: Params = Depends(),
                                      uow: UnitOfWork = Depends(get_uow)):
     """Возвращает все задачи указанного проекта. Доступно участникам проекта."""
-    # добавить фильтраию и пагинацию
     return await get_project_tasks(uow, project_id, current_user.user_id, task_filter, params)
 
 

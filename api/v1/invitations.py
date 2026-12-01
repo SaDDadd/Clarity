@@ -22,20 +22,17 @@ async def user_invitations_endpoint(current_user: UserModel = Depends(current_us
                                     params: Params = Depends(),
                                     uow: UnitOfWork = Depends(get_uow)):
     """Возвращает все входящие приглашения для текущего пользователя."""
-    # добавить фильтраию и пагинацию
     return await get_user_invitations(uow, current_user.user_id, invitation_filter, params)
 
 
 @router.get('/invitations/project/{project_id}', response_model=Page[InvitationResponse], tags=['Приглашение в проект'],
             summary='Список приглашений в проект')
 async def project_invitations_endpoint(project_id: int,
-                                       current_user: UserModel = Depends(current_user),
                                        invitation_filter: InvitationFilter = FilterDepends(InvitationFilter),
                                        params: Params = Depends(),
                                        uow: UnitOfWork = Depends(get_uow)):
     """Возвращает все приглашения для указанного проекта (доступно только администратору)."""
-    # добавить фильтраию и пагинацию
-    return await get_project_invitations(uow, project_id, current_user.user_id, invitation_filter, params)
+    return await get_project_invitations(uow, project_id, invitation_filter, params)
 
 
 @router.patch('/invitations/{invitation_id}', response_model=dict, tags=['Приглашение в проект'],
