@@ -103,6 +103,7 @@
         </div>
     </aside>
 
+    <div id="mobileMenuBackdrop" class="mobile-menu-backdrop hidden" aria-hidden="true"></div>
     <main class="main">
         <header class="topbar">
             <button id="mobileMenuButton" class="mobile-menu-button" type="button" aria-label="Меню" aria-controls="mobileSidebar" aria-expanded="false">☰</button>
@@ -123,8 +124,9 @@
                 <div>
                     <div id="breadcrumb" class="breadcrumb">Проекты / <span id="breadcrumbProject">Проект</span></div>
                     <h1 id="projectTitle">Создайте первый проект</h1>
-                    <p id="projectDescription">Создайте свой первый проект, чтобы начать работу.</p>
+                    <p id="projectRole" class="project-role-line hidden"></p>
                 </div>
+                <div id="projectHeaderDescription" class="project-header-description"><p id="projectDescription">Создайте свой первый проект, чтобы начать работу.</p></div>
                 <button id="createTaskButton" class="create-button" type="button">
                     <span>+</span><span id="createTaskButtonText">Новая задача</span>
                 </button>
@@ -139,19 +141,21 @@
                 <div class="filters">
                     <button id="filterButton" class="filter" type="button">Фильтр</button>
                     <button id="sortButton" class="filter" type="button">Сортировка</button>
+                    <button id="membersFab" class="filter hidden" type="button">👥 Участники</button>
                 </div>
             </div>
 
             <div id="board" class="board" aria-live="polite"></div>
         </section>
 
-        <button id="membersFab" class="members-fab hidden" type="button" aria-label="Участники проекта" title="Участники проекта">👥</button>
+
     </main>
 </div>
 
 
 <div id="taskModal" class="modal hidden">
-    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+    <div class="task-dialog-layout" role="dialog" aria-modal="true" aria-labelledby="taskModalTitle">
+        <div class="modal-content task-editor">
         <div class="modal-header">
             <div>
                 <h2 id="taskModalTitle">Новая задача</h2>
@@ -206,25 +210,38 @@
                 </label>
             </div>
 
-            <label class="favorite-field">
+            <label class="favorite-field hidden">
                 <input id="taskFavoriteInput" type="checkbox">
-                <span>★ Добавить в избранное</span>
+                <span>★ В моём избранном</span>
             </label>
 
             <div class="modal-actions modal-actions-split">
                 <button id="deleteTaskButton" class="danger-button hidden" type="button">Удалить</button>
+                <button id="toggleTaskCommentsButton" class="comments-toggle hidden" type="button" aria-controls="taskCommentsSection" aria-expanded="false">Комментарии</button>
                 <div class="modal-actions-group">
                     <button id="cancelTaskButton" class="cancel-button" type="button">Отмена</button>
                     <button id="taskSubmitButton" class="modal-submit" type="submit">Создать задачу</button>
                 </div>
             </div>
         </form>
-        <section id="taskCommentsSection" class="task-comments hidden" aria-labelledby="taskCommentsTitle">
-            <h3 id="taskCommentsTitle">Комментарии</h3>
-            <div id="taskCommentsList" aria-live="polite"></div>
-            <form id="taskCommentForm">
-                <label><span>Новый комментарий</span><textarea id="taskCommentText" maxlength="1000" required placeholder="Напишите комментарий"></textarea></label>
-                <button id="taskCommentSubmit" type="submit" class="modal-submit">Отправить</button>
+        </div>
+        <!-- Отдельная панель комментариев к открытой задаче -->
+        <section id="taskCommentsSection" class="modal-content task-comments hidden" aria-labelledby="taskCommentsTitle">
+            <div class="modal-header">
+                <div>
+                    <h2 id="taskCommentsTitle">Комментарии</h2>
+                    <p>Обсуждение задачи</p>
+                </div>
+                <button id="closeTaskCommentsButton" class="modal-close" type="button" aria-label="Закрыть комментарии">×</button>
+            </div>
+            <div id="taskCommentsList" class="task-comments-list" aria-live="polite"></div>
+            <form id="taskCommentForm" class="task-comment-form">
+                <label for="taskCommentText">Новый комментарий</label>
+                <textarea id="taskCommentText" maxlength="1000" required placeholder="Напишите комментарий"></textarea>
+                <div class="comment-form-actions">
+                    <button id="closeTaskCommentsFooter" type="button" class="cancel-button">Закрыть</button>
+                    <button id="taskCommentSubmit" type="submit" class="modal-submit">Отправить</button>
+                </div>
             </form>
         </section>
     </div>
@@ -267,6 +284,7 @@
                         <span>Добавить участника по нику</span>
                         <input id="projectMemberSearch" type="search" maxlength="30" autocomplete="off" placeholder="Начните вводить ник...">
                     </label>
+                    <label><span>Комментарий к приглашению (необязательно)</span><textarea id="inviteMessageInput" maxlength="1000" rows="2" placeholder="Сообщение участнику..."></textarea></label>
                     <div id="projectMemberSearchResults" class="project-member-search-results"></div>
                 </div>
             </section>

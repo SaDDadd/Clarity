@@ -66,6 +66,13 @@ elements.cancelTaskButton.addEventListener("click", closeTaskModal);
 elements.closeProjectModal.addEventListener("click", closeProjectModal);
 elements.cancelProjectButton.addEventListener("click", closeProjectModal);
 
+// Проверка изменённого дедлайна по локальной календарной дате
+elements.taskDateInput.addEventListener("change", () => {
+    const field = elements.taskDateInput;
+    const unchanged = field.value === field.dataset.originalDate;
+    field.setCustomValidity(field.value && !unchanged && field.value < getTodayISO() ? "Дедлайн не может быть в прошлом" : "");
+});
+
 elements.taskProjectInput.addEventListener("change", () => {
     populateTaskAssigneeSelect(elements.taskProjectInput.value, "");
 });
@@ -79,6 +86,23 @@ elements.projectMemberSearch.addEventListener("input", () => {
     memberSearchTimer = setTimeout(() => {
         renderProjectMemberSearchResults(projectId, elements.projectMemberSearch.value);
     }, 250);
+});
+
+// Изменение личного избранного отдельно от редактирования задачи
+elements.taskFavoriteInput.addEventListener("change", async () => {
+    const id = Number(elements.taskForm.dataset.editingId);
+    if (!id) return;
+    const version = taskFormVersion;
+    const control = elements.taskFavoriteInput;
+    control.disabled = true;
+    try { await toggleFavorite(id); }
+    catch (error) { showToast(getErrorMessage(error)); }
+    finally {
+        if (version === taskFormVersion) {
+            control.checked = Boolean(tasks.find(task => task.id === id)?.favorite);
+            control.disabled = false;
+        }
+    }
 });
 
 elements.taskForm.addEventListener("submit", async event => {
@@ -265,6 +289,10 @@ elements.projectModal.addEventListener("click", event => {
 
 document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
+        if (!elements.taskModal.classList.contains("hidden") && !commentsSection.classList.contains("hidden")) {
+            hideTaskComments();
+            return;
+        }
         closeTaskModal();
         closeProjectModal();
         closeMembersModal();
@@ -309,12 +337,12 @@ if (window.matchMedia) {
 }
 
 window.addEventListener("tasker:unauthorized", () => {
-    signOutAccount();
+    clearAccountSession();
     showToast("Сессия истекла. Войдите снова.");
 });
 
 // ==========================================
-// СЕКЦИЯ: Окно участников проекта (FAB)
+// СЕКЦИЯ: Окно участников проекта
 // ==========================================
 elements.membersFab.addEventListener("click", openMembersModal);
 elements.closeMembersModal.addEventListener("click", closeMembersModal);

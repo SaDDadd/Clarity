@@ -33,7 +33,7 @@ async function ensureUserCached(userId) {
 async function searchUsers(query) {
     const normalized = cleanNickname(query);
     if (normalized.length < 2) return [];
-    const result = await api("GET", `/users/search?search_user=${encodeURIComponent(normalized)}`);
+    const result = await apiAll(`/users/search?search_user=${encodeURIComponent(normalized)}`);
     // Бэкенд FastAPI возвращает объект с массивом в items
     const list = Array.isArray(result) ? result : (Array.isArray(result?.items) ? result.items : []);
     return list.map(item => ({

@@ -134,3 +134,27 @@
         align-items: stretch;
     }
 }
+/* Мобильная навигация и адаптация заголовка проекта */
+.mobile-menu-button, .mobile-menu-backdrop { display: none; }
+@media (max-width: 700px) {
+    .mobile-menu-button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--white); color: var(--text); cursor: pointer; }
+    .sidebar.mobile-open { display: flex; top: 62px; width: min(280px, 85vw); z-index: 100; box-shadow: 8px 0 30px rgba(0,0,0,.2); }
+    .page-header, .page-header.project-header { grid-template-columns: minmax(0, 1fr); grid-template-areas: "heading" "description" "create"; gap: 12px; }
+    .project-header-description { width: 100%; }
+    .page-header > div:first-child { width: 100%; }
+    .mobile-menu-backdrop:not(.hidden) { display: block; position: fixed; inset: 62px 0 0; background: rgba(0,0,0,.32); z-index: 90; }
+    .filters { flex-wrap: wrap; }
+    .topbar .search { min-width: 0; }
+}
+
+
+/* На узком экране обсуждение занимает место формы, не сбрасывая её */
+@media (max-width: 760px) {
+    .task-dialog-layout.comments-open { max-width: 480px; }
+    .task-dialog-layout.comments-open .task-editor { display: none; }
+    .task-comments { flex-basis: 100%; max-width: 480px; height: min(660px, calc(100dvh - 40px)); }
+}
+@media (max-width: 430px) {
+    .comments-toggle { width: 100%; }
+    .task-comment-form .modal-submit { align-self: stretch; }
+}

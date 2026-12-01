@@ -9,19 +9,22 @@ function getBaseTasksForPage() {
     return [];
 }
 
+// Локальный поиск задач до подключения отдельного серверного эндпоинта
+function searchTasksLocally(list, query) {
+    return list.filter(task => {
+        const projectName = getProjectName(task.projectId).toLowerCase();
+        return task.title.toLowerCase().includes(query)
+            || task.description.toLowerCase().includes(query)
+            || projectName.includes(query);
+    });
+}
+
 // Получение отфильтрованного и отсортированного списка задач
 function getVisibleTasks() {
     let result = getBaseTasksForPage();
     const query = elements.searchInput.value.trim().toLowerCase();
 
-    if (query) {
-        result = result.filter(task => {
-            const projectName = getProjectName(task.projectId).toLowerCase();
-            return task.title.toLowerCase().includes(query)
-                || task.description.toLowerCase().includes(query)
-                || projectName.includes(query);
-        });
-    }
+    if (query) result = searchTasksLocally(result, query);
 
     if (filters.status !== "all") result = result.filter(task => task.status === filters.status);
     if (filters.priority !== "all") result = result.filter(task => task.priority === filters.priority);
@@ -78,6 +81,14 @@ function syncFilterControls() {
     elements.filterPriority.value = filters.priority;
     elements.filterProject.value = filters.project;
     elements.filterOverdue.checked = filters.overdue;
+    const statusSort = elements.sortSelect.querySelector('option[value="status"]');
+    const supportsStatus = currentPage !== "overview" || currentView === "list";
+    statusSort.hidden = !supportsStatus;
+    statusSort.disabled = !supportsStatus;
+    if (!supportsStatus && settings.sort === "status") {
+        settings.sort = "newest";
+        saveSettings();
+    }
     elements.sortSelect.value = settings.sort;
 
     const activeCount = [
@@ -87,6 +98,7 @@ function syncFilterControls() {
         filters.overdue
     ].filter(Boolean).length;
 
+    elements.resetFiltersButton.disabled = activeCount === 0;
     elements.filterButton.textContent = activeCount ? `Фильтр (${activeCount})` : "Фильтр";
 }
 

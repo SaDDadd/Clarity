@@ -30,7 +30,7 @@ function mapTaskFromServer(task) {
         priority: ["high", "medium", "low"].includes(task?.task_priority) ? task.task_priority : "medium",
         date: task?.deadline ? String(task.deadline).slice(0, 10) : "",
         status: statusFromBackend[rawStatus] || "todo",
-        favorite: Boolean(task?.task_favorite),
+        favorite: Boolean(task?.is_favorite),
         createdAt: task?.created_date || null,
         updatedAt: task?.update_date || task?.created_date || null
     };
@@ -43,7 +43,6 @@ function mapTaskToServer(payload) {
         task_description: String(payload.description || "").trim(),
         task_status: statusToBackend[payload.status] || payload.status || "pending",
         task_priority: ["low", "medium", "high"].includes(payload.priority) ? payload.priority : "medium",
-        task_favorite: Boolean(payload.favorite),
         assigned_to: payload.assigneeId === "" || payload.assigneeId == null ? null : Number(payload.assigneeId),
         deadline: payload.date ? String(payload.date).slice(0, 10) : null
     };
@@ -52,7 +51,7 @@ function mapTaskToServer(payload) {
 
 // Преобразование проекта с сервера
 function mapProjectFromServer(project) {
-    const adminId = Number(project?.admin_id ?? project?.adminId);
+    const adminId = Number(project?.admin_id ?? project?.owner_id ?? project?.adminId);
     const members = Array.isArray(project?.members) ? project.members : [];
     const memberIds = [
         ...(Array.isArray(project?.member_ids) ? project.member_ids : []),

@@ -48,7 +48,7 @@ async function renderProjectMemberSearchResults(projectId, query) {
                 if (button.disabled) return;
                 button.disabled = true;
                 try {
-                    if (await inviteProjectMember(project.id, account.id)) button.textContent = "Отправлено";
+                    if (await inviteProjectMember(project.id, account.id, document.getElementById("inviteMessageInput").value)) button.textContent = "Отправлено";
                     else button.disabled = false;
                 } catch (error) {
                     button.disabled = false;
@@ -91,7 +91,7 @@ function renderProjectMembers(projectId) {
             </div>
             <div class="member-actions">
                 <span class="role-badge ${isAdminAccount ? "" : account.role === "curator" ? "curator" : "member"}">${escapeHTML(ROLE[account.role] || account.role)}</span>
-                ${admin && !isAdminAccount && account.id !== currentUser?.id && project.members.length ? `
+                ${admin && !isAdminAccount && account.id !== currentUser?.id && project.members.some(m => Number(m.user_id) === account.id) ? `
                     <button class="small-action member-role-button" type="button">${account.role === "curator" ? "Сделать участником" : "Сделать куратором"}</button>
                     ${isProjectAdmin(project) ? '<button class="small-action member-transfer-button" type="button">Передать администрирование</button>' : ""}
                     <button class="member-remove-button" type="button">Удалить</button>` : ""}
@@ -112,6 +112,7 @@ function renderProjectMembers(projectId) {
             }
         });
         elements.projectMembersList.appendChild(row);
+        updateMemberRowName(row, account.id);
     });
 
     if (admin) {
@@ -177,6 +178,8 @@ function setTaskFormAccess(mode) {
 
     if (performer) [elements.taskTitleInput, elements.taskDescriptionInput, elements.taskFavoriteInput].forEach(control => control.disabled = false);
     elements.taskProjectInput.disabled = mode !== "create";
+    elements.taskFavoriteInput.closest("label").classList.remove("hidden");
+    elements.taskFavoriteInput.disabled = false;
     elements.taskStatusInput.disabled = !(fullEdit || statusOnly || performer);
     elements.taskSubmitButton.classList.toggle("hidden", mode === "view");
 }
@@ -185,6 +188,7 @@ function setTaskFormAccess(mode) {
 function openTaskModal(status = "todo", taskId = null) {
     taskFormVersion++;
     closeTaskComments();
+    commentsToggle.classList.add("hidden");
     const adminProjects = getAdminProjects();
     if (!taskId && !adminProjects.length) {
         showToast("Создавать задачи может администратор или куратор проекта");
@@ -210,7 +214,7 @@ function openTaskModal(status = "todo", taskId = null) {
         elements.taskModalTitle.textContent = canEditTask(task) ? "Редактировать задачу" : "Задача";
         elements.taskModalSubtitle.textContent = admin
             ? "Измените параметры и назначьте исполнителя"
-            : (statusOnly ? "Вы назначены исполнителем и можете изменить название, описание, статус и избранное" : "Просмотр задачи проекта");
+            : (statusOnly ? "Вы назначены исполнителем и можете изменить название, описание и статус" : "Просмотр задачи проекта и личное избранное");
         elements.taskSubmitButton.textContent = "Сохранить";
         elements.deleteTaskButton.classList.toggle("hidden", !admin);
 
@@ -247,15 +251,17 @@ function openTaskModal(status = "todo", taskId = null) {
         setTaskFormAccess("create");
     }
 
-    elements.taskDateInput.min = taskId && elements.taskDateInput.value && elements.taskDateInput.value < getTodayISO() ? elements.taskDateInput.value : getTodayISO();
+    // Старый просроченный срок можно сохранить без изменения.
+    elements.taskDateInput.dataset.originalDate = elements.taskDateInput.value;
+    elements.taskDateInput.min = elements.taskDateInput.value && elements.taskDateInput.value < getTodayISO() ? elements.taskDateInput.value : getTodayISO();
+    elements.taskDateInput.setCustomValidity("");
     showDialog(elements.taskModal, elements.taskTitleInput);
-    const edited = taskId ? tasks.find(item => item.id === Number(taskId)) : null;
-    if (edited) openTaskComments(edited);
+    // Комментарии доступны только для уже созданной задачи.
+    commentsToggle.classList.toggle("hidden", !taskId);
     const version = taskFormVersion, generation = sessionGeneration;
     const projectId = Number(elements.taskProjectInput.value);
     const project = getProject(projectId);
     if (project && !project.members.length) {
-        // Подробные данные нужны для правильных ролей и назначений, но форму не перезаписываем.
         api("GET", `/projects/${projectId}`).then(raw => {
             if (generation !== sessionGeneration || version !== taskFormVersion || Number(elements.taskProjectInput.value) !== projectId) return;
             const live = getProjectRaw(projectId);
@@ -317,6 +323,7 @@ function openProjectModal(projectId = null) {
     elements.projectMembersSection.classList.add("hidden");
     elements.projectMemberSearchResults.innerHTML = "";
     elements.projectMemberSearch.value = "";
+    document.getElementById("inviteMessageInput").value = "";
 
     if (projectId) {
         const project = getProject(projectId);
@@ -358,6 +365,7 @@ function closeProjectModal() {
     elements.projectMembersSection.classList.add("hidden");
     elements.projectMemberSearchResults.innerHTML = "";
     elements.projectMemberSearch.value = "";
+    document.getElementById("inviteMessageInput").value = "";
     delete elements.projectForm.dataset.editingId;
 }
 
@@ -398,18 +406,26 @@ function renderMembersModal() {
             </div>
             <div class="member-actions">
                 <span class="role-badge ${isAdminAccount ? "" : account.role === "curator" ? "curator" : "member"}">${escapeHTML(ROLE[account.role] || account.role)}</span>
+                ${admin && !isAdminAccount && account.id !== currentUser?.id && project.members.some(m => Number(m.user_id) === account.id) ? `<button class="small-action member-role-button" type="button">${account.role === "curator" ? "Сделать участником" : "Сделать куратором"}</button>` : ""}
             </div>
         `;
-        elements.membersModalList.appendChild(row);
-        if (account.id) ensureUserCached(account.id).then(() => {
-            if (document.body.contains(row)) {
-                const nameEl = row.querySelector(".project-member-copy strong");
-                const avatarEl = row.querySelector(".member-avatar");
-                const name = getNicknameById(account.id);
-                if (nameEl) nameEl.textContent = `@${name}`;
-                if (avatarEl) avatarEl.textContent = getInitials(name);
-            }
+        row.querySelector(".member-role-button")?.addEventListener("click", event => {
+            runButtonAction(event.currentTarget, () => changeMemberRole(project.id, account.id, account.role === "curator" ? "member" : "curator"));
         });
+        elements.membersModalList.appendChild(row);
+        updateMemberRowName(row, account.id);
+    });
+}
+
+// Подстановка имени участника после асинхронной загрузки
+function updateMemberRowName(row, userId) {
+    const generation = sessionGeneration;
+    ensureUserCached(userId).then(name => {
+        if (!name || generation !== sessionGeneration || !row.isConnected) return;
+        const nameEl = row.querySelector(".project-member-copy strong");
+        const avatarEl = row.querySelector(".member-avatar");
+        if (nameEl) nameEl.textContent = `@${name}`;
+        if (avatarEl) avatarEl.textContent = getInitials(name);
     });
 }
 

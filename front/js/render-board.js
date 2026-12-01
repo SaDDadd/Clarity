@@ -16,14 +16,14 @@ function createTaskElement(task, draggable = false) {
         <div class="task-top">
             <span class="priority ${task.priority}">${PRIORITY[task.priority]}</span>
             <div class="task-top-actions">
-                <button class="favorite-button ${task.favorite ? "active" : ""}" type="button" ${canEditTask(task) ? "" : "disabled"} aria-label="Избранное">${task.favorite ? "★" : "☆"}</button>
+                <button class="favorite-button ${task.favorite ? "active" : ""}" type="button" ${canToggleFavorite(task) ? "" : "disabled"} aria-label="Избранное">${task.favorite ? "★" : "☆"}</button>
                 <button class="more" type="button" aria-label="Действия">⋯</button>
             </div>
         </div>
-        <h3>${escapeHTML(task.title)}</h3>
+        <h3 title="${escapeAttribute(task.title)}">${escapeHTML(task.title)}</h3>
         ${task.description ? `<p>${escapeHTML(task.description)}</p>` : ""}
         <div class="task-footer">
-            <span class="date">${task.status === "done" ? "✓ Выполнено" : `${isOverdue(task) ? "!" : "◷"} ${formatDate(task.date)}`}</span>
+            <span class="date ${isOverdue(task) ? "deadline-overdue" : ""}">${task.status === "done" ? "✓ Выполнено" : `${isOverdue(task) ? "!" : "◷"} ${formatDate(task.date)}`}</span>
             <div class="task-assignee-chip" title="Исполнитель: @${escapeAttribute(assigneeName)}">
                 <div class="task-avatar">${escapeHTML(getInitials(assigneeName))}</div>
                 <span>${task.assigneeId ? `@${escapeHTML(assigneeName)}` : "Не назначен"}</span>

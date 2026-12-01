@@ -73,3 +73,11 @@ body.theme-dark .priority.high { background: rgba(239,68,68,.12); }
 body.theme-dark input[type="date"]::-webkit-calendar-picker-indicator {
     filter: invert(1);
 }
+
+/* Цвета фильтров и приоритетов в тёмной теме */
+body.theme-dark .menu-reset:not(:disabled) { background: #2563eb; color: #fff; }
+body.theme-dark .menu-reset:not(:disabled):hover { background: #1d4ed8; }
+body.theme-dark .menu-reset:disabled { background: var(--border); color: var(--text-muted); }
+body.theme-dark .calendar-task.low { background: #14532d; color: #bbf7d0; }
+body.theme-dark .calendar-task.medium { background: #713f12; color: #fef08a; }
+body.theme-dark .calendar-task.high { background: #7f1d1d; color: #fecaca; }

@@ -102,17 +102,9 @@ async function registerAccount() {
         password
     });
 
-    const login = await api("POST", "/auth/login", {
-        username_or_email: nickname,
-        password
-    });
-
-    if (!login?.access_token) throw new Error("Сервер не вернул токен.");
-    setToken(login.access_token);
-
-    const profile = await api("GET", "/profile");
-    await enterAccount(profile);
-    showToast("✓ Аккаунт создан");
+    showAuthScreen("login");
+    elements.authEmailInput.value = nickname;
+    setAuthMessage("Аккаунт создан. Войдите в систему.", true);
 }
 
 // Обработка формы входа
@@ -134,8 +126,8 @@ async function signInAccount() {
     await enterAccount(profile);
 }
 
-// Выход из аккаунта
-function signOutAccount() {
+// Очистка локальных данных при завершении сессии
+function clearAccountSession() {
     clearToken();
     clearLocalWorkspace();
     document.getElementById("toastContainer").replaceChildren();
@@ -152,26 +144,42 @@ function signOutAccount() {
     showAuthScreen("login");
 }
 
+// Завершение серверной сессии и удаление Refresh Cookie
+async function signOutAccount() {
+    if (loggingOut) return;
+    loggingOut = true;
+    elements.logoutButton.disabled = true;
+    try {
+        if (refreshPending) await refreshPending.promise.catch(() => {});
+        await requestApi("POST", "/auth/logout");
+        clearAccountSession();
+    } catch (error) {
+        showToast("Не удалось завершить серверную сессию: " + getErrorMessage(error));
+        return;
+    } finally {
+        loggingOut = false;
+        elements.logoutButton.disabled = false;
+    }
+}
+
 // Инициализация авторизации при загрузке страницы
 async function initializeAuth() {
     const generation = sessionGeneration;
-    const token = getToken();
-    if (!token) {
-        showAuthScreen("login");
-        return;
-    }
-
+    elements.authSubmitButton.disabled = true;
     try {
+        if (!getToken()) await refreshAccessToken();
         const profile = await api("GET", "/profile");
         await enterAccount(profile);
     } catch (error) {
         if (generation !== sessionGeneration) return;
-        if (error.status === 401) signOutAccount();
+        if ([401, 403].includes(error.status)) clearAccountSession();
         else {
             clearLocalWorkspace();
             currentUser = null;
             showAuthScreen("login");
             setAuthMessage(getErrorMessage(error));
         }
+    } finally {
+        elements.authSubmitButton.disabled = false;
     }
 }

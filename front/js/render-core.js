@@ -28,6 +28,15 @@ function setPage(page) {
             .catch(error => showToast(getErrorMessage(error)));
     } else {
         render();
+        if (["overview", "my-tasks", "favorites", "projects"].includes(page)) {
+            const generation = sessionGeneration;
+            loadWorkspaceFromServer().then(applied => {
+                if (applied && generation === sessionGeneration && currentPage === page) {
+                    render();
+                    if (page === "overview" && currentProjectId) return loadProjectDetails(currentProjectId);
+                }
+            }).catch(error => showToast(getErrorMessage(error)));
+        }
     }
 }
 
@@ -51,6 +60,10 @@ function renderPageHeader() {
     elements.views.classList.remove("hidden");
     elements.breadcrumb.classList.remove("hidden");
     elements.createTaskButtonText.textContent = "Новая задача";
+    const roleLine = document.getElementById("projectRole");
+    elements.projectTitle.closest(".page-header").classList.toggle("project-header", currentPage === "overview" && Boolean(project));
+    roleLine.classList.add("hidden");
+    document.getElementById("projectHeaderDescription").classList.toggle("project-description-box", currentPage === "overview" && Boolean(project));
 
     if (currentPage === "overview") {
         if (!project) {
@@ -60,7 +73,9 @@ function renderPageHeader() {
         } else {
             const role = ROLE[getProjectRole(project)] || "Нет доступа";
             elements.projectTitle.textContent = project.name;
-            elements.projectDescription.textContent = `${project.description || "Задачи этого проекта"} · ${role}`;
+            elements.projectDescription.textContent = project.description || "Описание проекта не задано";
+            roleLine.textContent = role;
+            roleLine.classList.remove("hidden");
             elements.breadcrumbProject.textContent = project.name;
         }
         elements.createTaskButton.classList.toggle("hidden", !project || !canManageProject(project));
@@ -183,7 +198,7 @@ function validateCurrentProject() {
     if (!currentProjectId && accessibleProjects.length) currentProjectId = accessibleProjects[0].id;
 }
 
-// Управление видимостью плавающей кнопки участников (FAB)
+// Управление видимостью кнопки участников на панели проекта
 function updateMembersFab() {
     const project = getCurrentProject();
     const visible = currentPage === "overview" && Boolean(project);

@@ -17,6 +17,7 @@ function canManageProject(project) {
         (isProjectMember(project) && project.role === "curator")));
 }
 
+// Получение роли текущего пользователя в проекте
 function getProjectRole(project) {
     if (isProjectAdmin(project)) return "admin";
     if (!isProjectMember(project)) return null;
@@ -68,9 +69,11 @@ function getProjectAccounts(projectId) {
         if (seen.has(numberId)) return;
         seen.add(numberId);
         const member = members.find(item => Number(item?.user_id ?? item?.id) === numberId);
-        const knownName = cleanNickname(member?.username || member?.nickname || member?.name);
+        const knownName = numberId === Number(currentUser?.id)
+            ? currentUser.username
+            : cleanNickname(member?.username || member?.nickname || member?.name);
         if (knownName) userCache.set(numberId, knownName);
-        const nickname = userCache.get(numberId) || knownName;
+        const nickname = knownName || userCache.get(numberId);
         const email = String(member?.email || "");
 
         let role = numberId === Number(currentUser?.id) ? getProjectRole(project) : member?.role;
@@ -108,44 +111,63 @@ function getProjectName(projectId) {
 // Загрузка всех проектов и задач с сервера
 let workspaceRequest = 0;
 const projectRequests = new Map();
+// Отмена применения устаревших данных проекта
 function invalidateProjectReads(projectId) {
     workspaceRequest++;
     projectRequests.delete(Number(projectId));
 }
+// Проверка названия и описания проекта
 function validateProjectData(name, description) {
     if (!name.trim() || name.trim().length > 100) throw new Error("Название проекта: от 1 до 100 символов");
     if (description.trim().length > 1000) throw new Error("Описание проекта: не более 1000 символов");
 }
+// Обновление данных после подтверждения записи сервером
 async function refreshProjectAfterWrite(projectId, generation) {
     try { await loadProjectDetails(projectId); }
     catch (error) {
         if (generation === sessionGeneration) showToast("Изменения сохранены, но не удалось обновить данные: " + getErrorMessage(error));
     }
 }
+// Загрузка доступных проектов и задач с учётом личного избранного
 async function loadWorkspaceFromServer() {
     const request = ++workspaceRequest;
     const generation = sessionGeneration;
-    const [projectResult, assignedResult] = await Promise.all([
+    const [projectResult, allTasks, personalTasks, favorites] = await Promise.all([
         apiAll("/projects/all"),
-        apiAll("/tasks/all")
+        apiAll("/tasks/all"),
+        apiAll("/tasks"),
+        apiAll("/tasks/favorites")
     ]);
 
     assertSession(generation);
     if (request !== workspaceRequest) return false;
     const rawProjects = projectResult;
-    const rawTasks = assignedResult;
+    const favoriteIds = new Set(favorites.map(task => Number(task.task_id)));
+    const combined = new Map([...favorites, ...personalTasks, ...allTasks].map(task => [Number(task.task_id), task]));
+    const rawTasks = [...combined.values()].map(task => ({ ...task, is_favorite: favoriteIds.has(Number(task.task_id)) }));
 
 
+    const oldProjects = new Map(projects.map(project => [project.id, project]));
     projects = rawProjects
         .map(mapProjectFromServer)
-        .filter(project => Number.isInteger(project.id));
+        .filter(project => Number.isInteger(project.id) && project.id > 0)
+        .map(project => {
+            const previous = oldProjects.get(project.id);
+            if (!project.members.length && previous) {
+                const ids = new Set([project.adminId, ...project.memberIds]);
+                project.members = previous.members.filter(member => ids.has(Number(member.user_id)));
+            }
+            return project;
+        });
 
     tasks = rawTasks
         .map(mapTaskFromServer)
-        .filter(task => Number.isInteger(task.id));
+        .filter(task => Number.isInteger(task.id) && getProject(task.projectId));
 
-    projectRequests.clear();
-    currentProjectDetails = null;
+    const ids = new Set([...projects.flatMap(project => [project.adminId, ...project.memberIds]), ...tasks.map(task => task.assigneeId)]);
+    for (const id of ids) if (id) ensureUserCached(id);
+
+    currentProjectDetails = getCurrentProject();
     projectTaskCache.clear();
     projects.forEach(project => projectTaskCache.set(project.id, []));
     tasks.forEach(task => {
@@ -164,13 +186,23 @@ async function loadProjectDetails(projectId) {
     const generation = sessionGeneration;
     const request = Symbol();
     projectRequests.set(id, request);
-    const [detailsResult, taskResult] = await Promise.all([
+    const [detailsResult, taskResult, memberResult] = await Promise.all([
         api("GET", `/projects/${id}`),
-        apiAll(`/projects/${id}/tasks`)
+        apiAll(`/projects/${id}/tasks`),
+        apiAll(`/projects/${id}/members`).catch(() => [])
     ]);
 
     if (generation !== sessionGeneration || projectRequests.get(id) !== request || !getProject(id)) return;
     const mappedProject = mapProjectFromServer(detailsResult);
+    for (const account of memberResult) {
+        const uid = Number(account.user_id);
+        const member = mappedProject.members.find(item => Number(item.user_id) === uid);
+        if (member) Object.assign(member, { username: account.username, email: account.email });
+        if (account.username) userCache.set(uid, cleanNickname(account.username));
+    }
+    for (const member of mappedProject.members) {
+        if (member.username) userCache.set(Number(member.user_id), cleanNickname(member.username));
+    }
     if (mappedProject.id !== id) throw new Error("Сервер вернул другой проект");
     const index = projects.findIndex(project => Number(project.id) === id);
     if (index >= 0) projects[index] = mappedProject;
@@ -206,7 +238,14 @@ async function createProject(name, description) {
         const project = mapProjectFromServer(result);
         invalidateProjectReads(project.id);
         if (!Number.isInteger(project.id) || project.id <= 0) {
-            showToast("Проект создан, обновите данные для отображения");
+            try {
+                await loadWorkspaceFromServer();
+                assertSession(generation);
+                render();
+            } catch (error) {
+                assertSession(generation);
+                showToast("Проект создан, но не удалось обновить список: " + getErrorMessage(error));
+            }
             return true;
         }
         projects = projects.filter(item => item.id !== project.id);
@@ -214,11 +253,14 @@ async function createProject(name, description) {
         projectTaskCache.set(project.id, []);
         currentProjectId = project.id;
         currentPage = "overview";
-        saveSettings(); render(); showToast("✓ Проект создан — вы администратор");
+        saveSettings(); render();
+        await refreshProjectAfterWrite(project.id, generation);
+        assertSession(generation); showToast("✓ Проект создан — вы администратор");
         return true;
     });
 }
 
+// Изменение названия и описания проекта
 async function updateProject(projectId, name, description) {
     const project = getProject(projectId);
     if (!project || !canManageProject(project)) { showToast("Только администратор или куратор могут изменять проект"); return false; }
@@ -232,11 +274,13 @@ async function updateProject(projectId, name, description) {
         assertSession(generation); invalidateProjectReads(project.id);
         const live = getProjectRaw(project.id);
         if (live) { if (patch.project_name !== undefined) live.name = patch.project_name; if (patch.project_description !== undefined) live.description = patch.project_description; }
-        render(); showToast("✓ Проект обновлён");
+        render(); await refreshProjectAfterWrite(project.id, generation);
+        assertSession(generation); showToast("✓ Проект обновлён");
         return true;
     });
 }
 
+// Удаление проекта из локального состояния
 function removeLocalProject(projectId) {
     const id = Number(projectId);
     invalidateProjectReads(id);
@@ -250,6 +294,7 @@ function removeLocalProject(projectId) {
     saveSettings(); render();
 }
 
+// Удаление проекта администратором
 async function deleteProject(projectId) {
     const project = getProject(projectId);
     if (!project || !isProjectAdmin(project)) { showToast("Только администратор может удалить проект"); return false; }
@@ -261,6 +306,7 @@ async function deleteProject(projectId) {
     });
 }
 
+// Выход пользователя из проекта
 async function leaveProject(projectId) {
     const project = getProject(projectId);
     if (!project) return false;
@@ -320,12 +366,13 @@ async function removeProjectMember(projectId, userId) {
     });
 }
 
-async function inviteProjectMember(projectId, userId) {
+async function inviteProjectMember(projectId, userId, message = "") {
+    if (message.length > 1000) throw new Error("Комментарий: не более 1000 символов");
     const project = getProject(projectId);
     const id = Number(userId);
     if (!canManageProject(project) || !Number.isInteger(id) || id <= 0 || id === Number(currentUser?.id) || id === project.adminId || project.memberIds.includes(id)) return false;
     return withWriteLock(`invite:${project.id}:${id}`, async generation => {
-        await api("POST", `/projects/${project.id}/invitations`, { user_id: id, message: `Приглашение в проект «${project.name}»` });
+        await api("POST", `/projects/${project.id}/invitations`, { user_id: id, message: message.trim() || null });
         assertSession(generation);
         showToast("✓ Приглашение отправлено");
         if (Number(elements.projectForm.dataset.editingId) === project.id) await renderProjectInvitations(project.id);
@@ -333,6 +380,7 @@ async function inviteProjectMember(projectId, userId) {
     });
 }
 
+// Изменение роли участника и обновление интерфейса
 async function changeMemberRole(projectId, userId, role) {
     const project = getProject(projectId);
     const id = Number(userId);
@@ -342,11 +390,15 @@ async function changeMemberRole(projectId, userId, role) {
         assertSession(generation); invalidateProjectReads(project.id);
         const member = getProjectRaw(project.id)?.members.find(item => Number(item.user_id ?? item.id) === id);
         if (member) member.role = role;
+        else getProjectRaw(project.id)?.members.push({ user_id: id, role });
+        if (Number(elements.projectForm.dataset.editingId) === project.id) renderProjectMembers(project.id);
+        if (!elements.membersModal.classList.contains("hidden") && currentProjectId === project.id) renderMembersModal();
         await refreshProjectAfterWrite(project.id, generation);
         assertSession(generation); showToast("✓ Роль обновлена"); return true;
     });
 }
 
+// Передача прав администратора
 async function transferProjectAdmin(projectId, userId) {
     const project = getProject(projectId);
     const id = Number(userId);

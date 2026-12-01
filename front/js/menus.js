@@ -41,7 +41,7 @@ function openTaskMenu(taskId, button) {
 
     favoriteAction.textContent = task.favorite ? "☆ Убрать из избранного" : "★ В избранное";
     editAction.textContent = canEditTask(task) ? "✎ Редактировать" : "👁 Открыть";
-    favoriteAction.classList.toggle("hidden", !canEditTask(task));
+    favoriteAction.classList.toggle("hidden", !canToggleFavorite(task));
     deleteAction.classList.toggle("hidden", !canManage);
 
     elements.taskMenu.querySelectorAll('[data-action="todo"], [data-action="progress"], [data-action="done"]')

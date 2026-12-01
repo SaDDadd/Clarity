@@ -354,3 +354,97 @@
     color: var(--text-muted) !important;
     cursor: not-allowed;
 }
+/* Активный сброс фильтров */
+.menu-reset:not(:disabled) { background: #2563eb; color: white; cursor: pointer; }
+.menu-reset:not(:disabled):hover { background: #1d4ed8; }
+.menu-reset:disabled { background: var(--border); color: var(--text-muted); cursor: default; }
+
+
+/* Окно задачи и отдельная панель обсуждения */
+.task-dialog-layout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+    max-width: 480px;
+}
+.task-dialog-layout.comments-open { max-width: 896px; }
+.task-editor { min-width: 0; flex: 1 1 480px; }
+.comments-toggle {
+    min-height: 41px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--primary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.comments-toggle:hover, .comments-toggle[aria-expanded="true"] {
+    border-color: var(--primary);
+    background: var(--primary-light);
+}
+.task-comments {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 400px;
+    min-width: 0;
+    max-width: 400px;
+    height: min(660px, calc(100dvh - 40px));
+    overflow: hidden;
+    background: var(--white);
+    color: var(--text);
+}
+.task-comments .modal-header { flex-shrink: 0; margin-bottom: 12px; }
+.task-comments-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 3px 12px;
+    overflow-wrap: anywhere;
+}
+.comments-empty { margin: auto; padding: 16px; text-align: center; color: var(--text-muted); font-size: 12px; line-height: 1.6; }
+.task-comment {
+    flex-shrink: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--background);
+}
+.task-comment small { color: var(--text-muted); font-size: 11px; line-height: 1.5; }
+.task-comment strong { color: var(--primary); }
+.task-comment p { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+.comment-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.task-comment-form { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border); }
+.task-comment-form label { color: var(--text-muted); font-size: 11px; font-weight: 600; }
+.task-comments textarea {
+    width: 100%;
+    min-height: 76px;
+    max-height: 140px;
+    padding: 10px 11px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--white);
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+}
+.task-comments textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+.task-comment-form .modal-submit { align-self: flex-end; }
+.task-comment-form .modal-submit:disabled { opacity: .55; cursor: default; }
+.task-comment > textarea { margin: 8px 0; }
+.task-comment > button { margin-right: 6px; }
+
+/* Кнопки отправки и закрытия обсуждения */
+.comment-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.comment-form-actions > button { flex: 1 1 0; min-width: 0; }

@@ -12,18 +12,18 @@ function createPageTaskCard(task) {
         <div class="page-task-main">
             <div class="page-task-title">
                 <span class="priority ${task.priority}">${PRIORITY[task.priority]}</span>
-                <strong>${escapeHTML(task.title)}</strong>
+                <strong title="${escapeAttribute(task.title)}">${escapeHTML(task.title)}</strong>
             </div>
             <div class="page-task-meta">
                 <span>${escapeHTML(getProjectName(task.projectId))}</span>
                 <span>${STATUS[task.status]}</span>
-                <span>${task.date ? formatDate(task.date) : "Без срока"}</span>
+                <span class="${isOverdue(task) ? "deadline-overdue" : ""}">${task.date ? formatDate(task.date) : "Без срока"}</span>
                 <span class="assignee-label">Исполнитель: ${task.assigneeId ? `@${escapeHTML(assigneeName)}` : "не назначен"}</span>
                 ${isOverdue(task) ? `<span style="color:var(--danger)">Просрочено</span>` : ""}
             </div>
         </div>
         <div class="page-task-actions">
-            <button class="favorite-button ${task.favorite ? "active" : ""}" type="button" ${canEditTask(task) ? "" : "disabled"}>${task.favorite ? "★" : "☆"}</button>
+            <button class="favorite-button ${task.favorite ? "active" : ""}" type="button" ${canToggleFavorite(task) ? "" : "disabled"}>${task.favorite ? "★" : "☆"}</button>
             <button class="small-action edit-task" type="button">${canEditTask(task) ? "Редактировать" : "Открыть"}</button>
         </div>
     `;
@@ -70,13 +70,13 @@ function renderTableView(taskList = getVisibleTasks()) {
     taskList.forEach(task => {
         const row = document.createElement("tr");
         row.innerHTML = `
-            <td class="task-title-cell">${escapeHTML(task.title)}</td>
+            <td class="task-title-cell" title="${escapeAttribute(task.title)}"><span class="task-title-text">${escapeHTML(task.title)}</span></td>
             <td>${escapeHTML(getProjectName(task.projectId))}</td>
             <td class="assignee-label">${task.assigneeId ? `@${escapeHTML(getNicknameById(task.assigneeId))}` : "Не назначен"}</td>
             <td><span class="priority ${task.priority}">${PRIORITY[task.priority]}</span></td>
-            <td style="${isOverdue(task) ? "color:var(--danger);font-weight:600;" : ""}">${task.date ? formatDate(task.date) : "Без срока"}</td>
+            <td><span class="${isOverdue(task) ? "deadline-overdue" : ""}">${task.date ? formatDate(task.date) : "Без срока"}</span></td>
             <td>${STATUS[task.status]}</td>
-            <td class="star-cell"><button class="favorite-button ${task.favorite ? "active" : ""}" type="button" ${canEditTask(task) ? "" : "disabled"}>${task.favorite ? "★" : "☆"}</button></td>
+            <td class="star-cell"><button class="favorite-button ${task.favorite ? "active" : ""}" type="button" ${canToggleFavorite(task) ? "" : "disabled"}>${task.favorite ? "★" : "☆"}</button></td>
         `;
         row.addEventListener("click", () => openTaskModal("todo", task.id));
         row.querySelector(".favorite-button").addEventListener("click", async event => {
@@ -138,7 +138,7 @@ function renderCalendarView() {
         visibleTasks.filter(task => task.date === iso).forEach(task => {
             const button = document.createElement("button");
             button.type = "button";
-            button.className = "calendar-task";
+            button.className = `calendar-task ${task.priority}`;
             button.textContent = task.title;
             button.title = `${task.title} — ${getProjectName(task.projectId)}`;
             button.addEventListener("click", () => openTaskModal("todo", task.id));
@@ -358,7 +358,11 @@ async function renderSettingsPage() {
         await runButtonAction(button, () => withWriteLock("profile", async generation => {
             if (!confirm("Безвозвратно удалить аккаунт? Сервер снимет ваши назначения и передаст или удалит проекты, которыми вы управляете.")) return false;
             await api("DELETE", "/profile");
-            assertSession(generation); signOutAccount(); setAuthMessage("Аккаунт удалён", true); return true;
+            assertSession(generation);
+            await signOutAccount();
+            if (currentUser) clearAccountSession();
+            setAuthMessage("Аккаунт удалён", true);
+            return true;
         }));
     });
 

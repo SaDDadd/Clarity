@@ -82,7 +82,7 @@ async function renderProjectInvitations(projectId) {
                     <div class="member-avatar">${escapeHTML(getInitials(recipientName))}</div>
                     <div class="project-member-copy">
                         <strong>@${escapeHTML(cleanNickname(recipientName))}</strong>
-                        <span>${escapeHTML(invitation.message || "Приглашение отправлено")}</span>
+                        <span class="invitation-message">${escapeHTML(invitation.message || "Приглашение отправлено")}</span>
                     </div>
                 </div>
                 <div class="member-actions">
@@ -132,7 +132,7 @@ function renderInvitationsPage() {
                     <strong>${escapeHTML(invitation.projectName)}</strong>
                 </div>
                 <div class="page-task-meta">
-                    <span>${escapeHTML(invitation.message || "Вас приглашают в проект")}</span>
+                    <span class="invitation-message">${escapeHTML(invitation.message || "Вас приглашают в проект")}</span>
                     ${invitation.createdAt ? `<span>${escapeHTML(new Date(invitation.createdAt).toLocaleString("ru-RU"))}</span>` : ""}
                 </div>
             </div>
@@ -142,14 +142,17 @@ function renderInvitationsPage() {
             </div>
         `;
 
-        card.querySelector(".accept-invitation").addEventListener("click", async event => {
+        // Во время ответа блокируем обе кнопки, чтобы исключить повторные действия.
+        const buttons = [...card.querySelectorAll(".page-task-actions button")];
+        buttons.forEach(button => button.addEventListener("click", async event => {
             event.stopPropagation();
-            try { await respondInvitation(invitation.id, "accepted"); } catch (error) { showToast(getErrorMessage(error)); }
-        });
-        card.querySelector(".decline-invitation").addEventListener("click", async event => {
-            event.stopPropagation();
-            try { await respondInvitation(invitation.id, "declined"); } catch (error) { showToast(getErrorMessage(error)); }
-        });
+            if (button.disabled) return;
+            const action = button.classList.contains("accept-invitation") ? "accepted" : "declined";
+            buttons.forEach(control => control.disabled = true);
+            try { await respondInvitation(invitation.id, action); }
+            catch (error) { showToast(getErrorMessage(error)); }
+            finally { buttons.forEach(control => control.disabled = false); }
+        }));
 
         list.appendChild(card);
     });
@@ -173,6 +176,7 @@ async function respondInvitation(invitationId, action) {
     });
 }
 
+// Отмена отправленного приглашения пользователем с соответствующими правами
 async function deleteInvitation(invitationId) {
     return withWriteLock(`invitation:${Number(invitationId)}`, async generation => {
         await api("DELETE", `/invitations/${Number(invitationId)}`);

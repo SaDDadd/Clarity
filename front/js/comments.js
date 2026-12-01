@@ -4,32 +4,59 @@ const commentsList = document.getElementById("taskCommentsList");
 const commentsForm = document.getElementById("taskCommentForm");
 const commentInput = document.getElementById("taskCommentText");
 const commentSubmit = document.getElementById("taskCommentSubmit");
+const commentsToggle = document.getElementById("toggleTaskCommentsButton");
+const commentsClose = document.getElementById("closeTaskCommentsButton");
+const commentsLayout = commentsSection.closest(".task-dialog-layout");
 let commentsVersion = 0;
 let commentTask = null;
 let taskComments = [];
+// Очистка и закрытие блока комментариев
 function closeTaskComments() {
     commentsVersion++;
     commentTask = null; taskComments = [];
     commentsList.replaceChildren(); commentsForm.reset(); commentsSection.classList.add("hidden");
+    commentsLayout.classList.remove("comments-open");
+    commentsToggle.setAttribute("aria-expanded", "false");
 }
+// Закрытие панели с возвратом фокуса к форме задачи
+function hideTaskComments() {
+    closeTaskComments();
+    commentsToggle.focus();
+}
+// Открытие комментариев только по кнопке существующей задачи
+commentsToggle.addEventListener("click", () => {
+    if (!commentsSection.classList.contains("hidden")) { hideTaskComments(); return; }
+    const task = tasks.find(item => Number(item.id) === Number(elements.taskForm.dataset.editingId));
+    if (task && getProject(task.projectId)) {
+        openTaskComments(task);
+        commentsClose.focus();
+    }
+});
+commentsClose.addEventListener("click", hideTaskComments);
+document.getElementById("closeTaskCommentsFooter").addEventListener("click", hideTaskComments);
+// Формирование маршрута комментариев задачи
 function commentPath(task) { return `/projects/${task.projectId}/tasks/${task.id}/comments`; }
+// Проверка актуальности открытой задачи и сессии
 function isCommentView(task, generation, version) {
     return generation === sessionGeneration && version === commentsVersion && commentTask?.id === task.id && getProject(task.projectId);
 }
+// Проверка длины и содержимого комментария
 function validateComment(text) {
     const value = String(text || "").trim();
     if (!value || value.length > 1000) throw new Error("Комментарий должен содержать от 1 до 1000 символов");
     return value;
 }
+// Проверка прав редактирования и удаления комментария
 function canManageComment(task, comment) {
     return Boolean(currentUser?.id != null && getProject(task.projectId) && (canManageProject(getProject(task.projectId)) || (comment.author_id != null && Number(comment.author_id) === Number(currentUser.id))));
 }
+// Отрисовка комментариев и доступных действий
 function renderTaskComments() {
     const task = commentTask;
     if (!task) return;
     commentsList.replaceChildren();
     if (!taskComments.length) {
-        const empty = document.createElement("p"); empty.textContent = "Комментариев пока нет."; commentsList.appendChild(empty);
+        const empty = document.createElement("p"); empty.className = "comments-empty"; empty.textContent = "Комментариев пока нет. Начните обсуждение задачи."; commentsList.appendChild(empty);
     }
     taskComments.forEach(comment => {
         const row = document.createElement("article"); row.className = "task-comment";
@@ -74,10 +101,14 @@ function renderTaskComments() {
         commentsList.appendChild(row);
     });
 }
+// Загрузка комментариев выбранной задачи
 async function openTaskComments(task) {
     const generation = sessionGeneration, version = ++commentsVersion;
     commentTask = task; taskComments = [];
-    commentsSection.classList.remove("hidden"); commentsForm.reset(); commentSubmit.disabled = true;
+    commentsSection.classList.remove("hidden");
+    commentsLayout.classList.add("comments-open");
+    commentsToggle.setAttribute("aria-expanded", "true");
+    commentsForm.reset(); commentSubmit.disabled = true;
     commentsList.textContent = "Загрузка комментариев…";
     try {
         const items = await apiAll(commentPath(task));
@@ -101,7 +132,7 @@ commentsForm.addEventListener("submit", event => {
         assertSession(generation);
         if (isCommentView(task, generation, version)) {
             commentsForm.reset();
-            if (result?.comment_id != null) { taskComments.push(result); renderTaskComments(); }
+            if (result?.comment_id != null) { taskComments.push(result); renderTaskComments(); commentsList.scrollTop = commentsList.scrollHeight; }
             else await openTaskComments(task);
         }
         showToast("✓ Комментарий добавлен"); return true;

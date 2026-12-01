@@ -211,3 +211,14 @@
     background: var(--primary);
     transition: width 0.2s ease;
 }
+/* Цвета задач в календаре по приоритету */
+.calendar-task.low { background: #dcfce7; color: #166534; }
+.calendar-task.medium { background: #fef3c7; color: #92400e; }
+.calendar-task.high { background: #fee2e2; color: #991b1b; }
+.task-table .task-title-cell { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-task-main, .page-task-title { min-width: 0; }
+.page-task-title strong { min-width: 0; }
+
+/* Многострочные сообщения приглашений */
+.invitation-message { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+.task-title-text { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
