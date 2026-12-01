@@ -29,7 +29,6 @@ class TaskFilter(Filter):
     title: str | None = None
     task_status: TaskStatus | None = None
     task_priority: TaskPriority | None = None
-    task_favorite: bool | None = None
     deadline: datetime.date | None = None
     created_date: datetime.datetime | None = None
     class Constants(Filter.Constants):
