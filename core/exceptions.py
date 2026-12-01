@@ -8,119 +8,118 @@ from pydantic import ValidationError
 import logging
 
 class AppException(Exception): 
-    """"""
+    """Базовое исключение приложения. Содержит HTTP-статус и детали для ответа клиенту."""
     def __init__(self, code, detail):
         self.status_code = code
         self.detail = detail
         super().__init__(detail)
 
 class NotFoundException(AppException): 
-    """"""
+    """Ресурс не найден."""
     def __init__(self, detail=None):
         self.status_code = 404
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 class PermissionDeniedException(AppException):
-    """"""
+    """Доступ запрещён."""
     def __init__(self, detail=None):
         self.status_code = 403
         self.detail = detail
         super().__init__(self.status_code, self.detail)
         
 class ConflictException(AppException):
-    """"""
+    """Конфликт состояния."""
     def __init__(self, detail=None):
         self.status_code = 409
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 class AuthenticationException(AppException):
-    """"""
+    """Ошибка аутентификации."""
     def __init__(self, detail=None):
         self.status_code = 401
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 class LackOfInformationException(AppException): 
-    """"""
+    """Недостаточно информации для выполнения операции."""
     def __init__(self, detail=None):
         self.status_code = 422
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 class InvitationAlreadyProcessedException(AppException): 
-    """"""
+    """Приглашение уже обработано."""
     def __init__(self, detail=None):
         self.status_code = 409
         self.detail = detail 
         super().__init__(self.status_code, self.detail)
 
 class InvalidInvitationStateException(AppException): 
-    """"""
+    """Некорректное состояние приглашения."""
     def __init__(self, detail=None):
         self.status_code = 400
         self.detail = detail 
         super().__init__(self.status_code, self.detail)
 
 class LastAdminDeletionException(AppException): 
-    """"""
+    """Попытка удалить последнего администратора проекта."""
     def __init__(self, detail=None):
         self.status_code = 400
         self.detail = detail 
         super().__init__(self.status_code, self.detail)
 
 class MemberAlreadyInProjectException(AppException):
-    """"""
+    """Пользователь уже является участником проекта."""
     def __init__(self, detail=None):
         self.status_code = 409
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 class InvalidDeadlineException(AppException):
-    """"""
+    """Некорректный дедлайн задачи."""
     def __init__(self, detail=None):
         self.status_code = 422
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 class TaskAssignmentException(AppException): 
-    """"""
+    """Ошибка назначения задачи."""
     def __init__(self, detail=None):
         self.status_code = 403
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 class TokenExpiredException(AppException):
-    """"""
+    """Срок действия токена истёк."""
     def __init__(self, detail=None):
         self.status_code = 401
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 class InvalidTokenException(AppException):
-    """"""
+    """Недействительный токен."""
     def __init__(self, detail=None):
         self.status_code = 401
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 class PaginationException(AppException):
-    """"""
+    """Ошибка параметров пагинации."""
     def __init__(self, detail=None):
         self.status_code = 422
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 class UnprocessableEntityException(AppException):
-    """"""
+    """Сущность не может быть обработана."""
     def __init__(self, detail=None):
         self.status_code = 422
         self.detail = detail
         super().__init__(self.status_code, self.detail)
 
 def register_exception_handlers(app: FastAPI):
-    """"""
     @app.exception_handler(NotFoundException)
     def er_not_found_exception(request, exc):
         return JSONResponse(status_code=exc.status_code, content={'detail':exc.detail})
