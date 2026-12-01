@@ -27,8 +27,10 @@ async def update_task(uow: UnitOfWork, project_id: int, task_id: int, current_us
                       task: TaskUpdate) -> dict:
     """Обновляет задачу."""
     update_data = task.model_dump(exclude_unset=True)
-    update_data['task_status'] = task.task_status.value
-    update_data['task_priority'] = task.task_priority.value
+    if 'task_status' in update_data:
+        update_data['task_status'] = task.task_status.value
+    if 'task_priority' in update_data:
+        update_data['task_priority'] = task.task_priority.value
     if not update_data:
         return {'message': 'Нет данных для обновления!'}
     if 'title' in update_data and update_data['title'] is None:
