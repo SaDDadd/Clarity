@@ -2,7 +2,7 @@ import datetime
 
 from core.exceptions import (InvalidDeadlineException, NotFoundException,
     PermissionDeniedException, LackOfInformationException)
-from schemas.task import TaskResponse, TaskCreate, TaskUpdate, FavoriteTasks
+from schemas.task import TaskResponse, TaskCreate, TaskUpdate
 from schemas.common import TaskStatus
 from core.uow import UnitOfWork
 from cache.cache_keys import task_key, TTL_TASK, project_tasks_key, user_tasks_pattern, task_comments_list_key

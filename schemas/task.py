@@ -7,7 +7,6 @@ class TaskBase(BaseModel):
     task_description: str | None = Field(default=None, max_length=1000)
     task_status: TaskStatus = Field(default=TaskStatus.PENDING)
     task_priority: TaskPriority = Field(default=TaskPriority.LOW)
-    task_favorite: bool = Field(default=False)
     deadline: datetime.date | None = Field(default=None)
 
 class TaskCreate(TaskBase):
@@ -19,7 +18,6 @@ class TaskUpdate(BaseModel):
     task_description: str | None = Field(default=None, max_length=1000)
     task_status: TaskStatus | None = None
     task_priority: TaskPriority | None = None
-    task_favorite: bool | None = None
     assigned_to: int | None = None
     deadline: datetime.date | None = None
 
@@ -30,7 +28,6 @@ class TaskResponse(TaskBase):
     task_id: int
     project_id: int
     assigned_to: int | None
-    is_favorite: bool = False
     is_favorite: bool = False
     created_date: datetime.datetime
     update_date: datetime.datetime | None = None
