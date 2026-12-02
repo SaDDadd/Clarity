@@ -169,6 +169,7 @@ elements.projectForm.addEventListener("submit", async event => {
 
     const description = elements.projectDescriptionInput.value.trim();
     const editingId = elements.projectForm.dataset.editingId;
+    if (editingId && !canManageProject(getProject(Number(editingId)))) return;
     const formVersion = projectFormVersion;
     elements.projectSubmitButton.disabled = true;
 
@@ -347,6 +348,13 @@ window.addEventListener("tasker:unauthorized", () => {
 elements.membersFab.addEventListener("click", openMembersModal);
 elements.closeMembersModal.addEventListener("click", closeMembersModal);
 elements.membersCloseButton.addEventListener("click", closeMembersModal);
+
+// Выход из проекта прямо из списка участников
+elements.membersLeaveButton.addEventListener("click", event => {
+    const project = getCurrentProject();
+    if (!project) return;
+    runButtonAction(event.currentTarget, () => leaveProject(project.id));
+});
 
 elements.membersModal.addEventListener("click", event => {
     if (event.target === elements.membersModal) closeMembersModal();

@@ -27,15 +27,13 @@ function renderProjectsSidebar() {
         item.innerHTML = `
             <a class="project-link" href="#project-${project.id}">
                 <span class="project-dot purple"></span>
-                <span class="project-name">${escapeHTML(project.name)}</span>
+                <span class="project-name">${escapeHTML(truncatePreview(project.name, PREVIEW_LIMIT.projectName))}</span>
                 <span class="project-role-badge ${badgeClass}">${badgeText}</span>
             </a>
-            ${canManage ? `
-                <span class="project-actions">
-                    <button class="project-edit" type="button" aria-label="Редактировать проект">✎</button>
-                    ${admin ? '<button class="project-delete" type="button" aria-label="Удалить проект">×</button>' : ""}
-                </span>
-            ` : ""}
+            <span class="project-actions">
+                <button class="project-edit" type="button" aria-label="${canManage ? "Редактировать проект" : "Открыть сведения о проекте"}">✎</button>
+                ${admin ? '<button class="project-delete" type="button" aria-label="Удалить проект">×</button>' : ""}
+            </span>
         `;
 
         item.querySelector(".project-link").addEventListener("click", event => {

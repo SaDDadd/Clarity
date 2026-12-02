@@ -21,7 +21,7 @@ function createTaskElement(task, draggable = false) {
             </div>
         </div>
         <h3 title="${escapeAttribute(task.title)}">${escapeHTML(task.title)}</h3>
-        ${task.description ? `<p>${escapeHTML(task.description)}</p>` : ""}
+        ${task.description ? `<p>${escapeHTML(truncatePreview(task.description, PREVIEW_LIMIT.taskDescription))}</p>` : ""}
         <div class="task-footer">
             <span class="date ${isOverdue(task) ? "deadline-overdue" : ""}">${task.status === "done" ? "✓ Выполнено" : `${isOverdue(task) ? "!" : "◷"} ${formatDate(task.date)}`}</span>
             <div class="task-assignee-chip" title="Исполнитель: @${escapeAttribute(assigneeName)}">

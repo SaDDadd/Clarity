@@ -58,6 +58,7 @@ async function renderProjectInvitations(projectId) {
         elements.projectMembersSection.appendChild(section);
     }
 
+    section.classList.remove("hidden");
     section.innerHTML = `<div class="project-members-heading"><strong>Отправленные приглашения</strong></div>`;
 
     try {

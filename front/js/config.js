@@ -37,6 +37,10 @@ const PRIORITY = {
 };
 
 // Роли пользователей в проекте
+// Ограничения длины полей профиля и кратких текстов интерфейса
+const ACCOUNT_TEXT_LIMIT = 50;
+const PREVIEW_LIMIT = { projectName: 28, projectDescription: 160, taskDescription: 100 };
+
 const ROLE = {
     admin: "Администратор",
     curator: "Куратор",

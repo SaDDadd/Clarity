@@ -76,10 +76,9 @@ function getProjectAccounts(projectId) {
         const nickname = knownName || userCache.get(numberId);
         const email = String(member?.email || "");
 
-        let role = numberId === Number(currentUser?.id) ? getProjectRole(project) : member?.role;
-        if (!role){
-            role = numberId === Number(project.adminId)? "admin" : "member";
-        }
+        // Даже при устаревшем кэше у проекта отображается только один администратор
+        const role = numberId === Number(project.adminId) ? "admin"
+            : (numberId === Number(currentUser?.id) ? getProjectRole(project) : member?.role) === "curator" ? "curator" : "member";
         result.push({
             id: numberId,
             nickname: nickname || `Пользователь #${numberId}`,
@@ -155,7 +154,9 @@ async function loadWorkspaceFromServer() {
             const previous = oldProjects.get(project.id);
             if (!project.members.length && previous) {
                 const ids = new Set([project.adminId, ...project.memberIds]);
-                project.members = previous.members.filter(member => ids.has(Number(member.user_id)));
+                project.members = previous.members.filter(member => ids.has(Number(member.user_id))).map(member => ({
+                    ...member, role: Number(member.user_id) === project.adminId ? "admin" : member.role === "curator" ? "curator" : "member"
+                }));
             }
             return project;
         });
@@ -224,6 +225,7 @@ async function loadProjectDetails(projectId) {
     if (Number(elements.projectForm.dataset.editingId) === id) renderProjectMembers(id);
     if (!elements.membersModal.classList.contains("hidden") && Number(currentProjectId) === id) renderMembersModal();
     if (currentPage !== "settings") render();
+    return mappedProject;
 }
 
 // Создание нового проекта
@@ -405,17 +407,28 @@ async function transferProjectAdmin(projectId, userId) {
     if (!isProjectAdmin(project) || id === project.adminId || !project.memberIds.includes(id)) return false;
     return withWriteLock(`project:${project.id}`, async generation => {
         if (!confirm(`Передать администрирование @${getNicknameById(id)}? Вы станете куратором.`)) return false;
+        const old = Number(project.adminId);
         await api("PATCH", `/projects/${project.id}/admin`, { new_admin_id: id });
         assertSession(generation); invalidateProjectReads(project.id);
-        const live = getProjectRaw(project.id);
-        if (live) {
-            const old = live.adminId;
-            live.adminId = live.ownerId = id; live.role = "curator";
-            live.memberIds = [...new Set([...live.memberIds.filter(value => value !== id), old])];
-            live.members.forEach(member => { const mid = Number(member.user_id ?? member.id); if (mid === id) member.role = "admin"; else if (mid === old) member.role = "curator"; });
+
+        // Роли подтверждаются повторным чтением, а не изменением локального массива.
+        // Повторный PATCH не отправляем: предыдущая операция могла уже сохраниться.
+        let updated;
+        try {
+            updated = await loadProjectDetails(project.id);
+            assertSession(generation);
+        } catch (error) {
+            assertSession(generation);
+            showToast("Запрос передачи выполнен, но роли не удалось проверить: " + getErrorMessage(error));
+            return false;
         }
-        if (Number(elements.projectForm.dataset.editingId) === project.id) { elements.deleteProjectButton.classList.add("hidden"); renderProjectMembers(project.id); }
-        render(); await refreshProjectAfterWrite(project.id, generation);
-        assertSession(generation); showToast("✓ Администрирование передано"); return true;
+        const previousAdmin = updated?.members.find(member => Number(member.user_id ?? member.id) === old);
+        const newAdmin = updated?.members.find(member => Number(member.user_id ?? member.id) === id);
+        if (!updated || updated.adminId !== id || updated.roleConflicts.length || previousAdmin?.role !== "curator" || newAdmin?.role !== "admin") {
+            showToast("Сервер не подтвердил корректную передачу роли. Обновите проект и обратитесь к разработчику backend.");
+            return false;
+        }
+        showToast("✓ Администрирование передано");
+        return true;
     });
 }

@@ -52,7 +52,22 @@ function mapTaskToServer(payload) {
 // Преобразование проекта с сервера
 function mapProjectFromServer(project) {
     const adminId = Number(project?.admin_id ?? project?.owner_id ?? project?.adminId);
-    const members = Array.isArray(project?.members) ? project.members : [];
+    const rawMembers = Array.isArray(project?.members) ? project.members : [];
+    // Владелец определяется по admin_id. Несогласованные роли не дают прав администратора.
+    const roleConflicts = rawMembers.filter(member => {
+        const id = Number(member?.user_id ?? member?.id);
+        const role = member?.role ?? member?.role_project;
+        return (role === "admin" && id !== adminId) || (id === adminId && role !== "admin");
+    }).map(member => Number(member.user_id ?? member.id));
+    const members = rawMembers.map(member => {
+        const id = Number(member?.user_id ?? member?.id);
+        const role = member?.role ?? member?.role_project;
+        return { ...member, role: id === adminId ? "admin" : role === "curator" ? "curator" : "member" };
+    });
+    const userId = Number(currentUser?.id);
+    const ownRole = project?.role ?? rawMembers.find(member => Number(member?.user_id ?? member?.id) === userId)?.role;
+    if (ownRole === "admin" && userId !== adminId && !roleConflicts.includes(userId)) roleConflicts.push(userId);
+    if (userId === adminId && ownRole && ownRole !== "admin" && !roleConflicts.includes(userId)) roleConflicts.push(userId);
     const memberIds = [
         ...(Array.isArray(project?.member_ids) ? project.member_ids : []),
         ...members.map(member => member?.user_id ?? member?.id)
@@ -66,7 +81,8 @@ function mapProjectFromServer(project) {
         name: String(project?.project_name ?? project?.name ?? "Без названия"),
         description: String(project?.project_description ?? project?.description ?? ""),
         memberIds: [...new Set(memberIds)],
-        role: project?.role || (adminId === currentUser?.id ? "admin" : "member"),
+        role: userId === adminId ? "admin" : ownRole === "curator" ? "curator" : "member",
+        roleConflicts,
         createdAt: project?.created_date || null,
         members
     };

@@ -86,6 +86,7 @@ const elements = {
     membersModalList: document.getElementById("membersModalList"),
     membersModalSubtitle: document.getElementById("membersModalSubtitle"),
     membersAddButton: document.getElementById("membersAddButton"),
+    membersLeaveButton: document.getElementById("membersLeaveButton"),
     closeMembersModal: document.getElementById("closeMembersModal"),
     membersCloseButton: document.getElementById("membersCloseButton")
 };

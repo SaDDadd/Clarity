@@ -92,7 +92,7 @@ async function registerAccount() {
     if (!nickname) throw new Error("Введите ник.");
     validateNickname(nickname);
     if (!email) throw new Error("Введите e-mail.");
-    if (!isValidEmail(email) || email.length > 100) throw new Error("Введите корректный e-mail (например: name@example.com).")
+    if (!isValidEmail(email) || email.length > ACCOUNT_TEXT_LIMIT) throw new Error("Введите корректный e-mail длиной до 50 символов (например: name@example.com).")
     if (password.length < 8 || password.length > 50) throw new Error("Пароль должен содержать от 8 до 50 символов.");
     if (password !== confirmPassword) throw new Error("Пароли не совпадают.");
 
@@ -111,7 +111,7 @@ async function registerAccount() {
 async function signInAccount() {
     const identifier = cleanNickname(elements.authEmailInput.value);
     const password = elements.authPasswordInput.value;
-    if (!identifier || identifier.length > 100) throw new Error("Введите корректный ник или e-mail.");
+    if (!identifier || identifier.length > ACCOUNT_TEXT_LIMIT) throw new Error("Введите корректный ник или e-mail длиной до 50 символов.");
     if (password.length < 8 || password.length > 50) throw new Error("Пароль должен содержать от 8 до 50 символов.");
 
     const result = await api("POST", "/auth/login", {

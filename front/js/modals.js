@@ -69,10 +69,14 @@ function renderProjectMembers(projectId) {
 
     const admin = canManageProject(project);
     elements.projectMembersSection.classList.remove("hidden");
+    updateProjectFormAccess(project);
     elements.projectRoleBadge.textContent = ROLE[getProjectRole(project)] || "Нет доступа";
     elements.projectRoleBadge.classList.toggle("member", getProjectRole(project) === "member");
     elements.projectRoleBadge.classList.toggle("curator", getProjectRole(project) === "curator");
     elements.projectMemberSearchWrap.classList.toggle("hidden", !admin);
+    // Не показываем отправленные приглашения после потери прав управления
+    document.getElementById("projectInvitationsSection")?.classList.toggle("hidden", !admin);
+    if (!admin) invitationRenderVersion++;
 
     const accounts = getProjectAccounts(projectId);
     elements.projectMembersList.innerHTML = "";
@@ -318,6 +322,10 @@ function openProjectModal(projectId = null) {
     projectFormVersion++;
     closeAllFloatingMenus();
     elements.projectForm.reset();
+    elements.projectNameInput.readOnly = false;
+    elements.projectDescriptionInput.readOnly = false;
+    elements.projectSubmitButton.classList.remove("hidden");
+    elements.cancelProjectButton.textContent = "Отмена";
     delete elements.projectForm.dataset.editingId;
     elements.deleteProjectButton.classList.add("hidden");
     elements.projectMembersSection.classList.add("hidden");
@@ -328,14 +336,10 @@ function openProjectModal(projectId = null) {
     if (projectId) {
         const project = getProject(projectId);
         if (!project) return;
-        if (!canManageProject(project)) {
-            showToast("Управление проектом доступно администратору или куратору");
-            return;
-        }
-
         elements.projectForm.dataset.editingId = String(project.id);
         elements.projectModalTitle.textContent = "Управление проектом";
         elements.projectModalSubtitle.textContent = "Название, описание, роли и участники проекта";
+        updateProjectFormAccess(project);
         elements.projectSubmitButton.textContent = "Сохранить";
         elements.deleteProjectButton.classList.toggle("hidden", !isProjectAdmin(project));
         elements.projectNameInput.value = project.name;
@@ -381,8 +385,10 @@ function renderMembersModal() {
     const total = (project.memberIds || []).length + 1;
 
     elements.membersModalSubtitle.textContent = `Роль: ${ROLE[getProjectRole(project)] || "Нет доступа"} · участников: ${total}`;
+    if (project.roleConflicts?.length) elements.membersModalSubtitle.textContent += " · роли на сервере не согласованы";
 
     elements.membersAddButton.classList.toggle("hidden", !admin);
+    elements.membersLeaveButton.classList.toggle("hidden", !canAccessProject(project));
 
     const accounts = getProjectAccounts(project.id);
     elements.membersModalList.innerHTML = "";
@@ -446,4 +452,16 @@ function openMembersModal() {
 function closeMembersModal() {
     hideDialog(elements.membersModal);
     elements.membersModalList.innerHTML = "";
+}
+// Настройки доступны участнику для чтения; редактирование остаётся у администратора и куратора
+function updateProjectFormAccess(project) {
+    const editable = canManageProject(project);
+    elements.projectNameInput.readOnly = !editable;
+    elements.projectDescriptionInput.readOnly = !editable;
+    elements.projectSubmitButton.classList.toggle("hidden", !editable);
+    elements.deleteProjectButton.classList.toggle("hidden", !isProjectAdmin(project));
+    elements.cancelProjectButton.textContent = editable ? "Отмена" : "Закрыть";
+    elements.projectModalTitle.textContent = editable ? "Управление проектом" : "Сведения о проекте";
+    const inviteButton = document.getElementById("inviteProjectButton");
+    if (inviteButton) inviteButton.classList.toggle("hidden", !editable);
 }

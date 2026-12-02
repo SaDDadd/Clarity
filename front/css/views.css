@@ -222,3 +222,8 @@
 /* Многострочные сообщения приглашений */
 .invitation-message { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 .task-title-text { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.project-card-large { min-width: 0; }
+.project-card-large-header h3 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.project-card-large-header .project-role-badge { flex-shrink: 0; }
+.project-card-large p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }

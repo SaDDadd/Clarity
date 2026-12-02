@@ -293,3 +293,9 @@
     background: #f4f4f5;
     color: var(--text);
 }
+
+.project { min-width: 0; max-width: 100%; }
+.project-link { display: flex; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0; overflow: hidden; color: inherit; text-decoration: none; }
+.project-link .project-role-badge { flex: 0 0 auto; }
+.project .project-actions { flex: 0 0 auto; opacity: 1; }
+.project-name { display: block; flex: 1 1 0; min-width: 0; }

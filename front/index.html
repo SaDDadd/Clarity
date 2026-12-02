@@ -35,12 +35,12 @@
         <form id="authForm" class="auth-form" role="tabpanel" aria-labelledby="loginTab">
             <label id="authNameField" class="hidden">
                 <span>Ник</span>
-                <input id="authNameInput" type="text" minlength="3" maxlength="30" autocomplete="username" placeholder="Например: alex.dev">
+                <input id="authNameInput" type="text" minlength="3" maxlength="50" autocomplete="username" placeholder="Например: alex.dev">
             </label>
 
             <label>
                 <span id="authLoginLabel">Ник или e-mail</span>
-                <input id="authEmailInput" type="text" maxlength="100" autocomplete="username" placeholder="@nickname или name@example.com" required>
+                <input id="authEmailInput" type="text" maxlength="50" autocomplete="username" placeholder="@nickname или name@example.com" required>
             </label>
 
             <label>
@@ -282,7 +282,7 @@
                 <div id="projectMemberSearchWrap" class="project-member-search">
                     <label>
                         <span>Добавить участника по нику</span>
-                        <input id="projectMemberSearch" type="search" maxlength="30" autocomplete="off" placeholder="Начните вводить ник...">
+                        <input id="projectMemberSearch" type="search" maxlength="50" autocomplete="off" placeholder="Начните вводить ник...">
                     </label>
                     <label><span>Комментарий к приглашению (необязательно)</span><textarea id="inviteMessageInput" maxlength="1000" rows="2" placeholder="Сообщение участнику..."></textarea></label>
                     <div id="projectMemberSearchResults" class="project-member-search-results"></div>
@@ -314,7 +314,7 @@
         <div id="membersModalList" class="project-members-list"></div>
 
         <div class="modal-actions modal-actions-split members-modal-actions">
-            <div></div>
+            <button id="membersLeaveButton" class="danger-button" type="button">Выйти из проекта</button>
             <div class="modal-actions-group">
                 <button id="membersCloseButton" class="cancel-button" type="button">Закрыть</button>
                 <button id="membersAddButton" class="modal-submit hidden" type="button">Добавить участника</button>

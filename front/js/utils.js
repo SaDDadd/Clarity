@@ -19,8 +19,8 @@ function isValidEmail(value) {
 
 // Валидация ника (длина и допустимые символы)
 function validateNickname(nickname) {
-    if (nickname.length < 3 || nickname.length > 30) {
-        throw new Error("Ник должен содержать от 3 до 30 символов.");
+    if (nickname.length < 3 || nickname.length > ACCOUNT_TEXT_LIMIT) {
+        throw new Error(`Ник должен содержать от 3 до ${ACCOUNT_TEXT_LIMIT} символов.`);
     }
     // Разрешены буквы (рус/англ), цифры, точка, дефис и подчёркивание
     if (!/^[A-Za-zА-Яа-яЁё0-9._-]+$/.test(nickname)) {
@@ -95,4 +95,9 @@ function compareDates(a, b, direction) {
 // Преобразование даты в локальный формат ISO (ГГГГ-ММ-ДД)
 function toLocalISO(date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+// Сокращение текста только при отрисовке; исходное значение остаётся без изменений
+function truncatePreview(value, limit) {
+    const chars = Array.from(String(value ?? "").trim());
+    return chars.length > limit ? chars.slice(0, limit - 3).join("").trimEnd() + "..." : chars.join("");
 }

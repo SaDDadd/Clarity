@@ -389,3 +389,14 @@
 .task-card p { overflow-wrap: anywhere; }
 /* Выделение просроченного дедлайна */
 .deadline-overdue { display: inline-block; color: var(--danger); background: var(--danger-light); border: 1px solid var(--danger); border-radius: 5px; padding: 3px 6px; font-weight: 600; white-space: nowrap; }
+/* Краткие описания в карточках */
+.task-card p, .project-description-box #projectDescription {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.project-header h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.project-header .breadcrumb { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

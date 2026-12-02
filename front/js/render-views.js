@@ -209,12 +209,12 @@ function renderProjectsPage() {
         card.className = "project-card-large";
         card.innerHTML = `
             <div class="project-card-large-header">
-                <h3>${escapeHTML(project.name)}</h3>
+                <h3>${escapeHTML(truncatePreview(project.name, PREVIEW_LIMIT.projectName))}</h3>
                 <span class="project-role-badge ${admin ? "" : (project.role === "curator" ? "curator" : "member")}">
                     ${admin ? "Админ" : (project.role === "curator" ? "Куратор" : "Участник")}
                 </span>
             </div>
-            <p>${escapeHTML(project.description || "Без описания")}</p>
+            <p>${escapeHTML(truncatePreview(project.description || "Без описания", PREVIEW_LIMIT.projectDescription))}</p>
             <div class="project-card-meta-line">
                 <span class="project-admin-label">Админ: @${escapeHTML(adminName)}</span>
                 <span>Участников: ${(project.memberIds || []).length + 1}</span>
@@ -227,7 +227,7 @@ function renderProjectsPage() {
             <div class="project-card-large-footer">
                 <span>${done} из ${projectTasks.length} выполнено</span>
                 <div class="project-card-actions">
-                    ${canManage ? '<button class="small-action edit-project" type="button">Управление</button>' : ""}
+                    <button class="small-action edit-project" type="button">${canManage ? "Управление" : "Подробнее"}</button>
                     ${admin ? '<button class="small-action danger delete-project" type="button">Удалить</button>' : ""}
                     <button class="small-action leave-project" type="button">Выйти</button>
                 </div>
@@ -261,11 +261,11 @@ async function renderSettingsPage() {
                 <div class="settings-grid">
                     <label>
                         <span>Ник</span>
-                        <input id="settingsUserName" type="text" minlength="3" maxlength="30">
+                        <input id="settingsUserName" type="text" minlength="3" maxlength="50">
                     </label>
                     <label>
                         <span>E-mail аккаунта</span>
-                        <input id="settingsUserEmail" type="email" maxlength="100">
+                        <input id="settingsUserEmail" type="email" maxlength="50">
                     </label>
                     <label>
                         <span>Дата регистрации</span>
@@ -318,8 +318,9 @@ async function renderSettingsPage() {
             const password = document.getElementById("settingsPassword").value;
             const theme = document.getElementById("settingsTheme").value;
 
-            validateNickname(nickname);
-            if (!isValidEmail(email) || email.length > 100) throw new Error("Введите корректный e-mail.");
+            // Проверка изменённых полей: старые значения не мешают смене других настроек
+            if (nickname !== currentUser.username) validateNickname(nickname);
+            if (email !== currentUser.email && (!isValidEmail(email) || email.length > ACCOUNT_TEXT_LIMIT)) throw new Error("Введите корректный e-mail длиной до 50 символов.");
 
             if (password && (password.length < 8 || password.length > 50)) throw new Error("Пароль должен содержать от 8 до 50 символов.");
 
