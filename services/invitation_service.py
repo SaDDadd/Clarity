@@ -1,5 +1,4 @@
 from core.exceptions import (ConflictException,
-                             InvalidInvitationStateException,
                              InvitationAlreadyProcessedException,
                              MemberAlreadyInProjectException, NotFoundException,
                              PermissionDeniedException)
@@ -18,15 +17,11 @@ async def get_user_invitations(uow: UnitOfWork, current_user_id: int,
     return await uow.invitation.get_invitation_by_user_with_project(current_user_id, invitation_filter, params)
     
 
-async def get_project_invitations(uow: UnitOfWork, project_id: int, current_user_id: int,
+async def get_project_invitations(uow: UnitOfWork, project_id: int,
                                   invitation_filter: InvitationFilter | None = None, params: Params | None = None) -> Page[InvitationResponse]:
     """Возвращает приглашения проекта с учётом прав доступа."""
     if not await uow.project.get_project_by_id(project_id):
         raise NotFoundException('Проект не найден!')
-    if not await uow.project.is_user_in_project(project_id, current_user_id):
-        raise PermissionDeniedException('Данного пользователя нет в проекте!')
-    if not await uow.project.is_user_admin_or_curator(project_id, current_user_id):
-        raise PermissionDeniedException('Не админ и не куратор не может смотреть приглашения в проект!')
     return await uow.invitation.get_invitation_for_project_pagination(project_id, invitation_filter, params)
 
 
@@ -60,14 +55,8 @@ async def send_invitation(uow: UnitOfWork, project_id: int, user_id: int, curren
     project = await uow.project.get_project_by_id(project_id)
     if not project:
         raise NotFoundException('Проект не найден!')
-    if not await uow.project.is_user_in_project(project_id, current_user_id):
-        raise PermissionDeniedException('Вы не состоите в проекте!')
     if not await uow.user.get_by_id(user_id):
         raise NotFoundException('Пользователь не найден!')
-    if not await uow.project.is_user_admin_or_curator(project_id, current_user_id):
-        raise PermissionDeniedException('Только администратор или куратор может приглашать пользователей!')
-    if current_user_id == user_id:
-        raise InvalidInvitationStateException('Нельзя пригласить самого себя!')
     if await uow.project.is_user_in_project(project_id, user_id):
         raise MemberAlreadyInProjectException('Пользователь уже является участником проекта!')
     if await uow.invitation.get_pending_invitation(project_id, user_id):
@@ -91,7 +80,5 @@ async def delete_invitation(uow: UnitOfWork, invitation_id: int, current_user_id
     inviter_id = invitation.inviter_id
     is_sender = current_user_id == inviter_id
     is_admin = await uow.project.is_user_admin_or_curator(project_id, current_user_id)
-    if not (is_admin or is_sender):
-        raise PermissionDeniedException('Только администратор проекта или отправитель может удалить приглашение!')
     await uow.invitation.delete_invitation(invitation_id)
     return {'message': 'Приглашение удалено!'}

@@ -29,7 +29,6 @@ async def get_task_comments_endpoint(project_id: int, task_id: int,
                                      params: Params = Depends(),
                                      uow: UnitOfWork = Depends(get_uow)):
     """Возвращает комментарии задачи."""
-    # добавить фильтраию и пагинацию
     return await get_task_comments(uow, project_id, task_id, current_user.user_id, comment_filter, params)
 
 
