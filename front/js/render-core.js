@@ -1,143 +1,206 @@
-// Файл для отрисовки Kanban-доски и карточек задач
+// Файл для отрисовки основных элементов интерфейса (навигация, заголовки, пустые состояния)
 
-// Создание DOM-элемента карточки задачи
-function createTaskElement(task, draggable = false) {
-    const element = document.createElement("article");
-    const assigneeName = task.assigneeId ? getNicknameById(task.assigneeId) : "Не назначен";
-    const canDrag = draggable && canChangeTaskStatus(task);
-
-    element.className = "task-card";
-    element.dataset.taskId = task.id;
-    element.draggable = canDrag;
-    if (task.status === "done") element.classList.add("completed");
-    if (isOverdue(task)) element.classList.add("overdue");
-
-    element.innerHTML = `
-        <div class="task-top">
-            <span class="priority ${task.priority}">${PRIORITY[task.priority]}</span>
-            <div class="task-top-actions">
-                <button class="favorite-button ${task.favorite ? "active" : ""}" type="button" ${canToggleFavorite(task) ? "" : "disabled"} aria-label="Избранное">${task.favorite ? "★" : "☆"}</button>
-                <button class="more" type="button" aria-label="Действия">⋯</button>
-            </div>
-        </div>
-        <h3 title="${escapeAttribute(task.title)}">${escapeHTML(task.title)}</h3>
-        ${task.description ? `<p>${escapeHTML(truncatePreview(task.description, PREVIEW_LIMIT.taskDescription))}</p>` : ""}
-        <div class="task-footer">
-            <span class="date ${isOverdue(task) ? "deadline-overdue" : ""}">${task.status === "done" ? "✓ Выполнено" : `${isOverdue(task) ? "!" : "◷"} ${formatDate(task.date)}`}</span>
-            <div class="task-assignee-chip" title="Исполнитель: @${escapeAttribute(assigneeName)}">
-                <div class="task-avatar">${escapeHTML(getInitials(assigneeName))}</div>
-                <span>${task.assigneeId ? `@${escapeHTML(assigneeName)}` : "Не назначен"}</span>
-            </div>
-        </div>
+// Отрисовка пустого состояния (заглушки)
+function renderEmptyState(title, text, buttonText = "", onClick = null) {
+    elements.board.className = "board single-view";
+    elements.board.innerHTML = "";
+    const state = document.createElement("div");
+    state.className = "empty-state";
+    state.innerHTML = `
+        <strong>${escapeHTML(title)}</strong>
+        <p>${escapeHTML(text)}</p>
+        ${buttonText ? `<button type="button">${escapeHTML(buttonText)}</button>` : ""}
     `;
-
-    element.addEventListener("click", () => openTaskModal("todo", task.id));
-    bindTaskKeyboard(element, task.id);
-    element.querySelector(".favorite-button").addEventListener("click", async event => {
-        event.stopPropagation();
-        try { await toggleFavorite(task.id); } catch (error) { showToast(getErrorMessage(error)); }
-    });
-    element.querySelector(".more").addEventListener("click", event => {
-        event.stopPropagation();
-        openTaskMenu(task.id, event.currentTarget);
-    });
-
-    // Асинхронная подгрузка имени исполнителя, если его нет в кэше
-    if (task.assigneeId) ensureUserCached(task.assigneeId).then(() => {
-        if (document.body.contains(element)) {
-            const chip = element.querySelector(".task-assignee-chip span");
-            const avatar = element.querySelector(".task-avatar");
-            const name = getNicknameById(task.assigneeId);
-            if (chip) { chip.textContent = `@${name}`; chip.parentElement.title = `Исполнитель: @${name}`; }
-            if (avatar) avatar.textContent = getInitials(name);
-        }
-    });
-
-    if (canDrag) {
-        element.addEventListener("dragstart", event => {
-            draggedTaskId = Number(task.id);
-            event.dataTransfer.effectAllowed = "move";
-            event.dataTransfer.setData("text/plain", String(task.id));
-            requestAnimationFrame(() => element.classList.add("dragging"));
-        });
-        element.addEventListener("dragend", () => {
-            draggedTaskId = null;
-            element.classList.remove("dragging");
-            document.querySelectorAll(".tasks.drag-over").forEach(container => container.classList.remove("drag-over"));
-        });
-    }
-
-    return element;
+    if (buttonText && onClick) state.querySelector("button").addEventListener("click", onClick);
+    elements.board.appendChild(state);
 }
 
-// Отрисовка Kanban-доски с колонками
-function renderBoardView() {
-    elements.board.className = "board";
-    elements.board.innerHTML = "";
+// Переключение страницы приложения
+function setPage(page) {
+    if (!["overview", "my-tasks", "favorites", "projects", "settings", "invitations"].includes(page)) return;
+    currentPage = page;
+    closeAllFloatingMenus();
+    saveSettings();
 
+    if (page === "invitations") {
+        loadInvitations()
+            .then(render)
+            .catch(error => showToast(getErrorMessage(error)));
+    } else {
+        render();
+        if (["overview", "my-tasks", "favorites", "projects"].includes(page)) {
+            const generation = sessionGeneration;
+            loadWorkspaceFromServer().then(applied => {
+                if (applied && generation === sessionGeneration && currentPage === page) {
+                    render();
+                    if (page === "overview" && currentProjectId) return loadProjectDetails(currentProjectId);
+                }
+            }).catch(error => showToast(getErrorMessage(error)));
+        }
+    }
+}
+
+// Отрисовка активного состояния навигации
+function renderNavigation() {
+    document.querySelectorAll("[data-page]").forEach(item => {
+        item.classList.toggle("active", item.dataset.page === currentPage);
+    });
+    elements.projectsPageButton.classList.toggle("active", currentPage === "projects");
+    renderInvitationsSidebar();
+}
+
+// Отрисовка заголовка страницы в зависимости от текущего раздела
+function renderPageHeader() {
     const project = getCurrentProject();
-    if (!project) {
-        renderEmptyState("Нет доступных проектов", "Создайте свой проект или попросите администратора добавить вас в существующий.", "Создать проект", () => openProjectModal());
+    const accessibleProjects = getAccessibleProjects();
+    const adminProjects = getAdminProjects();
+
+    elements.createTaskButton.classList.remove("hidden");
+    elements.toolbar.classList.remove("hidden");
+    elements.views.classList.remove("hidden");
+    elements.breadcrumb.classList.remove("hidden");
+    elements.createTaskButtonText.textContent = "Новая задача";
+    const roleLine = document.getElementById("projectRole");
+    elements.projectTitle.closest(".page-header").classList.toggle("project-header", currentPage === "overview" && Boolean(project));
+    roleLine.classList.add("hidden");
+    document.getElementById("projectHeaderDescription").classList.toggle("project-description-box", currentPage === "overview" && Boolean(project));
+
+    if (currentPage === "overview") {
+        if (!project) {
+            elements.projectTitle.textContent = "Нет доступных проектов";
+            elements.projectDescription.textContent = "Создайте проект или попросите администратора добавить вас в существующий.";
+            elements.breadcrumbProject.textContent = "Проект";
+        } else {
+            const role = ROLE[getProjectRole(project)] || "Нет доступа";
+            elements.projectTitle.textContent = project.name;
+            elements.projectDescription.textContent = truncatePreview(project.description || "Описание проекта не задано", PREVIEW_LIMIT.projectDescription);
+            roleLine.textContent = role;
+            roleLine.classList.remove("hidden");
+            elements.breadcrumbProject.textContent = project.name;
+        }
+        elements.createTaskButton.classList.toggle("hidden", !project || !canManageProject(project));
         return;
     }
 
-    const visibleTasks = getVisibleTasks();
-    const columns = [
-        { id: "todo", title: "К выполнению", color: "gray" },
-        { id: "progress", title: "В работе", color: "orange" },
-        { id: "done", title: "Готово", color: "green" }
-    ];
+    if (currentPage === "my-tasks") {
+        const myTasksCount = tasks.filter(task => Number(task.assigneeId) === Number(currentUser?.id) && Boolean(getProject(task.projectId))).length;
+        elements.breadcrumb.classList.add("hidden");
+        elements.projectTitle.textContent = "Мои задачи";
+        elements.projectDescription.textContent = `Назначено вам: ${myTasksCount}`;
+        elements.views.classList.add("hidden");
+        elements.createTaskButton.classList.toggle("hidden", adminProjects.length === 0);
+        return;
+    }
 
-    columns.forEach(column => {
-        const columnElement = document.createElement("div");
-        columnElement.className = "column";
-        const columnTasks = visibleTasks.filter(task => task.status === column.id);
+    if (currentPage === "favorites") {
+        elements.breadcrumb.classList.add("hidden");
+        elements.projectTitle.textContent = "Избранное";
+        elements.projectDescription.textContent = "Отмеченные задачи из доступных вам проектов";
+        elements.views.classList.add("hidden");
+        elements.createTaskButton.classList.add("hidden");
+        return;
+    }
 
-        columnElement.innerHTML = `
-            <div class="column-header">
-                <div class="column-title">
-                    <span class="status-dot ${column.color}"></span>
-                    <strong>${column.title}</strong>
-                    <span class="task-count">${columnTasks.length}</span>
-                </div>
-                ${canManageProject(project) ? `<button type="button" class="add-task-column" data-status="${column.id}" aria-label="Добавить задачу">+</button>` : ""}
-            </div>
-            <div class="tasks" data-status="${column.id}"></div>
-        `;
+    if (currentPage === "projects") {
+        elements.breadcrumb.classList.add("hidden");
+        elements.projectTitle.textContent = "Мои проекты";
+        elements.projectDescription.textContent = `Доступно проектов: ${accessibleProjects.length} · администратор: ${accessibleProjects.filter(p => isProjectAdmin(p)).length} · куратор: ${accessibleProjects.filter(p => getProjectRole(p) === "curator").length}`;
+        elements.toolbar.classList.add("hidden");
+        elements.views.classList.add("hidden");
+        elements.createTaskButton.classList.remove("hidden");
+        elements.createTaskButtonText.textContent = "Новый проект";
+        return;
+    }
 
-        const container = columnElement.querySelector(".tasks");
-        columnTasks.forEach(task => container.appendChild(createTaskElement(task, true)));
-        attachDropZone(container, column.id);
-        elements.board.appendChild(columnElement);
-    });
+    if (currentPage === "invitations") {
+        elements.breadcrumb.classList.add("hidden");
+        elements.projectTitle.textContent = "Входящие приглашения";
+        elements.projectDescription.textContent = invitations.length ? `Новых приглашений: ${invitations.length}` : "Новых приглашений нет";
+        elements.toolbar.classList.add("hidden");
+        elements.views.classList.add("hidden");
+        elements.createTaskButton.classList.add("hidden");
+        return;
+    }
 
-    document.querySelectorAll(".add-task-column").forEach(button => {
-        button.addEventListener("click", () => openTaskModal(button.dataset.status));
+    elements.breadcrumb.classList.add("hidden");
+    elements.projectTitle.textContent = "Настройки";
+    elements.projectDescription.textContent = "Профиль, внешний вид и серверные данные";
+    elements.toolbar.classList.add("hidden");
+        elements.views.classList.add("hidden");
+    elements.createTaskButton.classList.add("hidden");
+}
+
+// Отрисовка контента в зависимости от текущей страницы и вида
+function renderContent() {
+    populateFilterProjects();
+    syncFilterControls();
+
+    if (currentPage === "overview") {
+        if (currentView === "board") renderBoardView();
+        else if (currentView === "list") renderTableView();
+        else renderCalendarView();
+        return;
+    }
+
+    if (currentPage === "my-tasks" || currentPage === "favorites") {
+        renderTaskCollectionPage();
+        return;
+    }
+
+    if (currentPage === "projects") {
+        renderProjectsPage();
+        return;
+    }
+
+    if (currentPage === "invitations") {
+        renderInvitationsPage();
+        return;
+    }
+
+    if (currentPage === "settings") renderSettingsPage();
+}
+
+// Подсветка активной кнопки переключения вида (Доска/Список/Календарь)
+function renderViewButtons() {
+    document.querySelectorAll("[data-view]").forEach(button => {
+        button.classList.toggle("active-view", button.dataset.view === currentView);
     });
 }
 
-// Настройка зоны для Drag-and-Drop
-function attachDropZone(container, status) {
-    container.addEventListener("dragover", event => {
-        const task = tasks.find(item => Number(item.id) === Number(draggedTaskId));
-        if (!task || !canChangeTaskStatus(task)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        container.classList.add("drag-over");
-    });
+// Отрисовка информации о пользователе в интерфейсе
+function renderUser() {
+    const nickname = user.nickname || user.name;
+    const initials = getInitials(nickname);
+    elements.sidebarUserName.textContent = `@${nickname}`;
+    elements.sidebarUserEmail.textContent = user.email || "Мой аккаунт";
+    elements.sidebarAvatar.textContent = initials;
+    elements.topAvatar.textContent = initials;
+}
 
-    container.addEventListener("dragleave", event => {
-        if (!container.contains(event.relatedTarget)) container.classList.remove("drag-over");
-    });
+// Главная функция отрисовки всего приложения
+function render() {
+    validateCurrentProject();
+    renderNavigation();
+    renderProjectsSidebar();
+    renderPageHeader();
+    renderViewButtons();
+    renderUser();
+    updateMembersFab();
+    renderContent();
+}
 
-    container.addEventListener("drop", async event => {
-        event.preventDefault();
-        container.classList.remove("drag-over");
-        const taskId = draggedTaskId || Number(event.dataTransfer.getData("text/plain"));
-        const task = tasks.find(item => Number(item.id) === Number(taskId));
-        if (!task || task.status === status || !canChangeTaskStatus(task)) return;
+// Проверка и исправление текущего выбранного проекта
+function validateCurrentProject() {
+    const accessibleProjects = getAccessibleProjects();
+    if (currentProjectId && !getProject(currentProjectId)) {
+        currentProjectId = accessibleProjects[0]?.id || null;
+    }
+    if (!currentProjectId && accessibleProjects.length) currentProjectId = accessibleProjects[0].id;
+}
 
-        try { await changeTaskStatus(task.id, status); }
-        catch (error) { showToast(getErrorMessage(error)); }
-    });
+// Управление видимостью кнопки участников на панели проекта
+function updateMembersFab() {
+    const project = getCurrentProject();
+    const visible = currentPage === "overview" && Boolean(project);
+    elements.membersFab.classList.toggle("hidden", !visible);
 }

@@ -411,8 +411,6 @@ async function transferProjectAdmin(projectId, userId) {
         await api("PATCH", `/projects/${project.id}/admin`, { new_admin_id: id });
         assertSession(generation); invalidateProjectReads(project.id);
 
-        // Роли подтверждаются повторным чтением, а не изменением локального массива.
-        // Повторный PATCH не отправляем: предыдущая операция могла уже сохраниться.
         let updated;
         try {
             updated = await loadProjectDetails(project.id);
