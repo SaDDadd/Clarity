@@ -5,6 +5,7 @@ import aiobcrypt
 from jose import JWTError, jwt
 from core.exceptions import AuthenticationException
 import uuid
+import hashlib
 
 from core.config import settings
 
@@ -13,7 +14,7 @@ REFRESH_TOKEN = 'refresh'
 
 
 def hash_password(password: str) -> str:
-    """Синхронное хеширование (используется только в seed_data и тестах)."""
+    """Синхронное хеширование."""
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(password.encode('utf-8'), salt).decode('utf-8')
     return hashed
@@ -67,13 +68,18 @@ def create_access_token(data: dict) -> str:
     
 
 def create_refresh_token(data: dict) -> str:
-    token_data = {'sub': data['sub'], 'jti': str(uuid.uuid4()), 'create_date': str(datetime.now(timezone.utc)), 
-                  'expires_date': str(datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS))}
+    """Создание refresh токена."""
+    token_data = {'sub': data['sub'], 'jti': str(uuid.uuid4())}
     return create_jwt(
         token_type=REFRESH_TOKEN,
         token_data=token_data,
         expires_delta=timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
     )
+
+
+def hash_token(token: str) -> str:
+    """Хэширования refresh токена."""
+    return hashlib.sha256(token.encode('utf-8')).hexdigest()
 
 
 def decode_token(token: str) -> dict:

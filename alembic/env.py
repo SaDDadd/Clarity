@@ -16,6 +16,7 @@ from models.project_members import ProjectMemberModel
 from models.project_invitations import ProjectInvitationModel
 from models.task_comments import TaskCommentsModel
 from models.task_favorites import TaskFavoritesModel
+from models.refresh_token import RefreshTokenModel
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

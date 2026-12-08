@@ -1,12 +1,13 @@
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Response, Request
 from fastapi.security import OAuth2PasswordRequestForm
 
 from core.config import settings
-from core.dependencies import get_uow, current_user_for_refresh, current_refresh_payload
+from core.dependencies import get_uow, current_user_for_refresh, refresh_token_payload, decode_token
 from core.uow import UnitOfWork
 from models.user import UserModel
 from schemas.auth import AccessToken, UserLogin, UserRegister
-from services.auth_service import login_user, register_user, refresh_tokens
+from services.auth_service import login_user, register_user, rotate_refresh_token
+from core.exceptions import AuthenticationException
 
 
 router = APIRouter()
@@ -61,13 +62,24 @@ async def login_user_swagger(response: Response, data: OAuth2PasswordRequestForm
 
 @router.post('/auth/refresh', response_model=AccessToken, tags=['Аутентификация'], summary='Выдача refresh токена')
 async def refresh_jwt(response: Response, user: UserModel = Depends(current_user_for_refresh), 
-                      payload: dict = Depends(current_refresh_payload), uow: UnitOfWork = Depends(get_uow)):
+                      payload: dict = Depends(refresh_token_payload), uow: UnitOfWork = Depends(get_uow)):
     """Выдача refresh токена."""
-    return await refresh_tokens(response, user, payload, uow)
+    tokens = await rotate_refresh_token(user, payload, uow)
+    _set_refresh_cookie(response, tokens.refresh_token)
+    return AccessToken(access_token=tokens.access_token)
 
 
 @router.post('/auth/logout', response_model=dict, tags=['Аутентификация'], summary='Выход')
-async def logout(response: Response):
+async def logout(response: Response, request: Request, payload: dict = Depends(refresh_token_payload), 
+                 uow: UnitOfWork = Depends(get_uow)):
     """Выход с очищением refresh токена."""
+    token = request.cookies.get(settings.REFRESH_COOKIE_NAME)
+    if token:
+        try:
+            payload = decode_token(token)
+            if jti := payload.get('jti'):
+                await uow.token.revoke(jti)
+        except AuthenticationException:
+            pass
     _clear_refresh_cookie(response)
     return {'message': 'Выход выполнен'}

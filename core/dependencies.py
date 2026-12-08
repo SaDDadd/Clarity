@@ -59,7 +59,7 @@ async def current_user_for_refresh(request: Request, uow: UnitOfWork = Depends(g
     return await get_user_from_token(refresh_token, REFRESH_TOKEN, uow)
 
 
-async def current_refresh_payload(request: Request) -> dict:
+async def refresh_token_payload(request: Request) -> dict:
     """Возврат payload refresh токена пользователя."""
     token = request.cookies.get(settings.REFRESH_COOKIE_NAME)
     if not token:

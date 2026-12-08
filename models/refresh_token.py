@@ -13,7 +13,7 @@ class RefreshTokenModel(Base):
     create_date: Mapped[datetime.datetime] = mapped_column(nullable=False)
     expires_date: Mapped[datetime.datetime] = mapped_column(nullable=False)
     revoked: Mapped[bool] = mapped_column(default=False, nullable=False, server_default='0')
-    replaced_by_jti: Mapped[str | None] = mapped_column(server_default=None, nullable=True)
+    replaced_by_jti: Mapped[str | None] = mapped_column(String(36), server_default=None, nullable=True)
 
 
 
