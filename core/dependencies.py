@@ -12,7 +12,6 @@ from core.uow import UnitOfWork
 from core.config import settings
 
 
-#Для проверки в Swagger
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/api/v1/auth/token')
 
 
@@ -58,3 +57,14 @@ async def current_user_for_refresh(request: Request, uow: UnitOfWork = Depends(g
     if not refresh_token:
         raise AuthenticationException('Refresh токен отсутствует!')
     return await get_user_from_token(refresh_token, REFRESH_TOKEN, uow)
+
+
+async def current_refresh_payload(request: Request) -> dict:
+    """Возврат payload refresh токена пользователя."""
+    token = request.cookies.get(settings.REFRESH_COOKIE_NAME)
+    if not token:
+        raise AuthenticationException('Refresh токен отсутствует!')
+    payload = decode_token(token)
+    if payload.get('type') != REFRESH_TOKEN:
+        raise AuthenticationException('Недействительный токен!')
+    return payload

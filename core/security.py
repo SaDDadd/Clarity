@@ -67,7 +67,8 @@ def create_access_token(data: dict) -> str:
     
 
 def create_refresh_token(data: dict) -> str:
-    token_data = {'sub': data['sub'], 'jti': str(uuid.uuid4())}
+    token_data = {'sub': data['sub'], 'jti': str(uuid.uuid4()), 'create_date': str(datetime.now(timezone.utc)), 
+                  'expires_date': str(datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS))}
     return create_jwt(
         token_type=REFRESH_TOKEN,
         token_data=token_data,

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Response
 from fastapi.security import OAuth2PasswordRequestForm
 
 from core.config import settings
-from core.dependencies import get_uow, current_user_for_refresh
+from core.dependencies import get_uow, current_user_for_refresh, current_refresh_payload
 from core.uow import UnitOfWork
 from models.user import UserModel
 from schemas.auth import AccessToken, UserLogin, UserRegister
@@ -60,11 +60,10 @@ async def login_user_swagger(response: Response, data: OAuth2PasswordRequestForm
 
 
 @router.post('/auth/refresh', response_model=AccessToken, tags=['Аутентификация'], summary='Выдача refresh токена')
-async def refresh_jwt(response: Response, user: UserModel = Depends(current_user_for_refresh)):
+async def refresh_jwt(response: Response, user: UserModel = Depends(current_user_for_refresh), 
+                      payload: dict = Depends(current_refresh_payload), uow: UnitOfWork = Depends(get_uow)):
     """Выдача refresh токена."""
-    tokens = await refresh_tokens(user)
-    _set_refresh_cookie(response, tokens.refresh_token)
-    return AccessToken(access_token=tokens.access_token)
+    return await refresh_tokens(response, user, payload, uow)
 
 
 @router.post('/auth/logout', response_model=dict, tags=['Аутентификация'], summary='Выход')

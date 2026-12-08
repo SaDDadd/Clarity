@@ -4,6 +4,7 @@ from repositories.project_repository import ProjectRepository
 from repositories.task_repository import TaskRepository
 from repositories.project_invitation_repository import ProjectInvitationRepository
 from repositories.comment_repository import CommentRepository
+from repositories.refresh import RefreshTokenRepository
 from core.exceptions import ConflictException
 
 
@@ -17,6 +18,7 @@ class UnitOfWork():
         self.task = TaskRepository(session)
         self.invitation = ProjectInvitationRepository(session)
         self.comment = CommentRepository(session)
+        self.token = RefreshTokenRepository(session)
 
 
     async def __aenter__(self) -> "UnitOfWork":
