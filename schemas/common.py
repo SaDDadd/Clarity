@@ -23,3 +23,17 @@ class TaskPriority(str, Enum):
     LOW = 'low'
     MEDIUM = 'medium'
     HIGH = 'high'
+
+class AuditAction(str, Enum):
+    CHANGES = 'changes'
+    SENT = 'sent'
+    ADD = 'add'
+    DELETE = 'delete'
+    EXIT = 'exit'
+    CREATE = 'create'
+    EXPIRE = 'expire'
+
+class Essense(str, Enum):
+    PROJECT = 'project'
+    TASK = 'task'
+    USER = 'user'
