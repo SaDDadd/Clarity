@@ -5,6 +5,7 @@ from models.project import ProjectModel
 from models.user import UserModel
 from models.project_members import ProjectMemberModel
 from models.task import TaskModel
+from schemas.project import ProjectMembers
 from core.filters import ProjectFilter, UserFilter
 from fastapi_pagination import Page, Params
 from fastapi_pagination.ext.sqlalchemy import apaginate
@@ -306,9 +307,9 @@ class ProjectRepository:
 
 
     async def get_all_project_participants(self, project_id: int, filter: UserFilter | None = None, 
-                                           params: Params | None = None) -> Page[UserModel]:
+                                           params: Params | None = None) -> Page[ProjectMembers]:
         """Получить всех участников проекта."""
-        query = select(UserModel).join(
+        query = select(UserModel, ProjectMemberModel.role_project).join(
             ProjectMemberModel, 
             ProjectMemberModel.user_id == UserModel.user_id).where(
                 ProjectMemberModel.project_id == project_id).order_by(
@@ -316,7 +317,10 @@ class ProjectRepository:
                 )
         if filter:
             query = filter.filter(query)
-        return await apaginate(self.session, query, params=params)
+        return await apaginate(self.session, query, params=params, transformer=lambda rows: [ProjectMembers(user_id=row[0].user_id,
+                                                                                            username=row[0].username,
+                                                                                            email=row[0].email,
+                                                                                            role_project=row[1].role_project) for row in rows])
 
 
     async def create_project_with_admin(self, name: str, description: str | None, admin_id: int) -> ProjectModel:

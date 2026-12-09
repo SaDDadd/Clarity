@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, EmailStr
 from sqlalchemy import func
 from schemas.common import ProjectRole
 import datetime
@@ -17,6 +17,12 @@ class ProjectUpdate(BaseModel):
 class ProjectMemberCheck(BaseModel):
     project_id: int
     user_id: int
+
+class ProjectMembers(BaseModel):
+    user_id: int
+    username: set
+    email: EmailStr
+    role_project: ProjectRole
 
 class AddMemberRequest(BaseModel):
     user_id: int

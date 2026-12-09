@@ -13,7 +13,7 @@ from services.project_service import (add_user, create_project, delete_project,
 from core.filters import ProjectFilter, UserFilter
 from fastapi_filter import FilterDepends 
 from fastapi_pagination import Params, Page
-from schemas.user import UserSearchResponse
+from schemas.project import ProjectMembers
 
 router = APIRouter()
 
@@ -68,7 +68,7 @@ async def delete_project_endpoint(project_id: int,
     return await delete_project(uow, project_id)
 
 
-@router.get('/projects/{project_id}/members', response_model=Page[UserSearchResponse], tags=['Проекты'], summary='Все участники проекта.')
+@router.get('/projects/{project_id}/members', response_model=Page[ProjectMembers], tags=['Проекты'], summary='Все участники проекта.')
 async def get_project_members_endpoint(project_id: int, current_user: UserModel = Depends(current_user),
                               user_filter: UserFilter = FilterDepends(UserFilter), 
                               params: Params = Depends(),

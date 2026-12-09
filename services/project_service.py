@@ -1,7 +1,7 @@
 from core.exceptions import (ConflictException,
                              NotFoundException, PermissionDeniedException)
 from schemas.project import ProjectCreate, ProjectMemberCheck, ProjectUpdate, UserProjectResponse
-from schemas.user import UserSearchResponse
+from schemas.project import ProjectMembers
 from core.uow import UnitOfWork
 from cache.cache_keys import (project_key, project_tasks_key, TTL_PROJECT, project_all_pattern,
                               user_projects_pattern, user_invitations_pattern, project_task_items_pattern,
@@ -142,21 +142,13 @@ async def get_user_projects(uow: UnitOfWork, current_user_id: int, project_filte
 
 
 async def get_project_members(uow: UnitOfWork, project_id: int, user_id: int, 
-                               user_filter: UserFilter | None = None, params: Params | None = None) -> Page[dict]:
+                               user_filter: UserFilter | None = None, params: Params | None = None) -> Page[ProjectMembers]:
     """Получение пользователей проекта."""
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Проект не найден!')
     if not await uow.project.is_user_in_project(project_id, user_id):
         raise PermissionDeniedException('Пользователь не состоит в проекте!')
-    result = await uow.project.get_all_project_participants(project_id, user_filter, params)
-    items = [UserSearchResponse.model_validate(project).model_dump(mode='json') for project in result.items]
-    return Page(
-        items=items,
-        total=result.total,
-        page=result.page,
-        size=result.size,
-        pages=result.pages
-    )
+    return await uow.project.get_all_project_participants(project_id, user_filter, params)
 
 
 async def create_project(uow: UnitOfWork, project_data: ProjectCreate, admin_id: int) -> dict:

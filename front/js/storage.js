@@ -35,6 +35,7 @@ function clearLocalWorkspace() {
     invitations = [];
     projectTaskCache.clear();
     projectRequests.clear();
+    confirmedMemberRoles.clear();
     workspaceRequest++;
     currentProjectDetails = null;
     currentProjectId = null;
