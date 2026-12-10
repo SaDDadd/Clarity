@@ -9,5 +9,5 @@ class AuditlogsResponse(BaseModel):
     assignee_name: str | None = None
     essence: Essense
     create_date: datetime.datetime
-    old_value: str
-    new_value: str
+    old_value: str | None = None
+    new_value: str | None = None

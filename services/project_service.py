@@ -43,7 +43,7 @@ async def update_project(uow: UnitOfWork, project_id: int, project_data: Project
                                 action=AuditAction.CHANGES, 
                                 performer_name=current_user,
                                 essence=Essense.PROJECT,
-                                old_value=project.project_name,
+                                old_value=project.project_description,
                                 new_value=changes['project_description'])
         await uow.project.update_project_description(changes['project_description'], project_id)
     await delete_cache(project_key(project_id))
@@ -197,12 +197,12 @@ async def add_user(uow: UnitOfWork, project_id: int, user_id_to_add: int, curren
             if inv.invitee_id == user_id_to_add:
                 await uow.invitation.delete_invitation(inv.invitation_id)
                 break
-    await uow.audit.add_log(uow, project_id=project_id, 
-                            action=AuditAction.ADD, 
-                            performer_name=current_user,
-                            assignee_id=user_id_to_add,
-                            essence=Essense.USER)
     await uow.project.add_user(project_id, user_id_to_add)
+    await uow.audit.add_log(uow, project_id=project_id, 
+                                action=AuditAction.ADD, 
+                                performer_name=current_user,
+                                assignee_id=user_id_to_add,
+                                essence=Essense.USER)
     await delete_cache(project_key(project_id))
     await delete_cache(user_invitations_key(user_id_to_add, 'all'))
     await delete_cache_by_pattern(user_projects_pattern(user_id_to_add))

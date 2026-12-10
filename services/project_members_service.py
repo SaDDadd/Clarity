@@ -46,8 +46,8 @@ async def transfer_admin(uow: UnitOfWork, project_id: int, new_admin_id: int, cu
                            action=AuditAction.CHANGES, 
                            performer_name=current_user.username,
                            assignee_id=new_admin_id,
-                           old_value=ProjectRole.CURATOR,
-                           new_value=ProjectRole.ADMIN,
+                           old_value=(ProjectRole.CURATOR).value,
+                           new_value=(ProjectRole.ADMIN).value,
                            essence=Essense.USER)
     for member in project_info['members']:
         """Инвалидируем кэш проектов для каждого участника."""

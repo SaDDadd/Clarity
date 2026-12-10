@@ -43,7 +43,7 @@ async def response_to_invitation_endpoint(invitation_id: int,
                                           uow: UnitOfWork = Depends(get_uow)):
     """Принимает или отклоняет приглашение."""
     return await response_to_invitation(uow, invitation_id, invitation_date.action,
-                                        current_user.user_id)
+                                        current_user)
 
 
 @router.post('/projects/{project_id}/invitations', response_model=dict, tags=['Приглашение в проект'],

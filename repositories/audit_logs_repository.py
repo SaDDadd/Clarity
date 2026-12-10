@@ -15,7 +15,9 @@ class AuditRepository:
 
     async def get_logs(self, project_id: int) -> Page[AuditlogsResponse]:
         """Возвращаем все логи проекта."""
-        query = select(AuditLogsModel).where(AuditLogsModel.project_id == project_id)
+        query = select(AuditLogsModel).where(
+            AuditLogsModel.project_id == project_id).order_by(
+                AuditLogsModel.create_date.desc(), AuditLogsModel.id.desc())
         return await apaginate(self.session, query)
 
 
@@ -30,7 +32,7 @@ class AuditRepository:
                       assignee_id: int | None = None) -> AuditLogsModel:
         """Создаем лог в проекте."""
         if assignee_id is not None:
-            assignee = uow.user.get_by_id(assignee_id)
+            assignee = await uow.user.get_by_id(assignee_id)
             assignee_name = assignee.username
         else:
             assignee_name = None
@@ -38,7 +40,7 @@ class AuditRepository:
                                performer_name=performer_name,
                                assignee_name=assignee_name,
                                essence=essence,
-                               created_date=datetime.now(timezone.utc),
+                               create_date=datetime.now(timezone.utc).replace(tzinfo=None),
                                project_id=project_id,
                                old_value=old_value,
                                new_value=new_value)

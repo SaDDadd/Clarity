@@ -11,6 +11,7 @@ from core.filters import TaskFilter
 from fastapi_pagination import Page, Params
 from schemas.common import AuditAction, Essense
 from models.user import UserModel
+import json
 
 
 async def _serialize_tasks(uow: UnitOfWork, user_id: int, tasks) -> list[dict]:
@@ -52,8 +53,8 @@ async def update_task(uow: UnitOfWork, project_id: int, task_id: int, current_us
                             performer_name=current_user.username,
                             essence=Essense.TASK, 
                             assignee_id=new_assignee,
-                            old_value=str(old_task),
-                            new_value=update_data)
+                            old_value=json.dumps(old_task, default=str),
+                            new_value=json.dumps(update_data, default=str))
     await uow.task.update_task_by_id(project_id, task_id, update_data)
     await delete_cache(task_key(project_id, task_id))
     await delete_cache(project_tasks_key(project_id))
@@ -181,7 +182,7 @@ async def change_status(uow: UnitOfWork, project_id: int, task_id: int, current_
                             action=AuditAction.CHANGES, 
                             performer_name=current_user.username,
                             essence=Essense.TASK, 
-                            old_value=task.task_status,
+                            old_value=(task.task_status).value,
                             new_value=task_status.value)
     if assignee is not None and assignee != current_user.user_id:
         await delete_cache_by_pattern(user_tasks_pattern(assignee))

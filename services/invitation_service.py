@@ -27,14 +27,14 @@ async def get_project_invitations(uow: UnitOfWork, project_id: int,
     return await uow.invitation.get_invitation_for_project_pagination(project_id, invitation_filter, params)
 
 
-async def response_to_invitation(uow: UnitOfWork, invitation_id: int, action: InvitationAction, current_user_id: int) -> dict:
+async def response_to_invitation(uow: UnitOfWork, invitation_id: int, action: InvitationAction, current_user: UserModel) -> dict:
     """Обрабатывает ответ на приглашение."""
     invitation = await uow.invitation.get_invitation_by_id(invitation_id)
     if not invitation:
         raise NotFoundException('Приглашение не найдено!')
     invitee_id = invitation.invitee_id
     project_id = invitation.project_id
-    if current_user_id != invitee_id:
+    if current_user.user_id != invitee_id:
         raise PermissionDeniedException('Вы не являетесь получателем этого приглашения!')
     if invitation.status_invited != 'pending':
         raise InvitationAlreadyProcessedException('Приглашение уже было принято или отклонено!')
@@ -45,8 +45,8 @@ async def response_to_invitation(uow: UnitOfWork, invitation_id: int, action: In
         await uow.project.add_user(project_id, invitee_id)
         await uow.audit.add_log(uow, project_id=project_id, 
                             action=AuditAction.ADD, 
-                            performer_name=invitation.inviter_id,
-                            assignee_id=current_user_id,
+                            performer_name=current_user.username,
+                            assignee_id=current_user.user_id,
                             essence=Essense.USER)
     if action == InvitationAction.ACCEPTED:
         """Инвалидируем кэш проекта и списков проектов пользователя."""
