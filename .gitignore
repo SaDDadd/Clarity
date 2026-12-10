@@ -6,3 +6,5 @@ ai_commit.py
 .env
 .env.test
 tests/load/users.csv
+.mmd
+.md
