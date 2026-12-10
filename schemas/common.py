@@ -37,3 +37,4 @@ class Essense(str, Enum):
     PROJECT = 'project'
     TASK = 'task'
     USER = 'user'
+    COMMENT = 'comment'

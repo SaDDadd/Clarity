@@ -5,14 +5,16 @@ from cache.cache_service import delete_cache
 from core.filters import CommentFilter
 from fastapi_pagination import Params, Page
 from schemas.comment import TaskCommentResponse
+from schemas.common import AuditAction, Essense
+from models.user import UserModel
 
 
 async def update_comment(uow: UnitOfWork, project_id: int, task_id: int, comment_id: int,
-                        message: str, current_user_id: int) -> dict:
+                        message: str, current_user: UserModel) -> dict:
     """Обновить комментарий."""
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Данного проекта не существует!')
-    if not await uow.project.is_user_in_project(project_id, current_user_id):
+    if not await uow.project.is_user_in_project(project_id, current_user.user_id):
         raise PermissionDeniedException('Текущего пользователя нет в проекте!')
     if not await uow.task.is_task_in_project(project_id, task_id):
         raise NotFoundException('Задачи нет в проекте!')
@@ -24,6 +26,12 @@ async def update_comment(uow: UnitOfWork, project_id: int, task_id: int, comment
     if message == comment.comment_text:
         return {'message': 'Комментарий не изменился!'}
     await uow.comment.update_comment(comment_id, message)
+    await uow.audit.add_log(uow, project_id=project_id, 
+                            action=AuditAction.CHANGES, 
+                            performer_name=current_user.username,
+                            old_value=comment.comment_text,
+                            new_value=message,
+                            essence=Essense.COMMENT)
     await delete_cache(task_comments_list_key(project_id, task_id))
     return {'message': 'Комментарий обновлен!'}
 
@@ -49,26 +57,30 @@ async def get_task_comments(uow: UnitOfWork, project_id: int, task_id: int, curr
 
 
 async def create_task_comment(uow: UnitOfWork, project_id: int, task_id: int,
-                              message: str, current_user_id: int) -> dict:
+                              message: str, current_user: UserModel) -> dict:
     """Создаёт комментарий."""
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Данного проекта не существует!')
-    if not await uow.project.is_user_in_project(project_id, current_user_id):
+    if not await uow.project.is_user_in_project(project_id, current_user.user_id):
         raise PermissionDeniedException('Текущего пользователя нет в проекте!')
     if not await uow.task.is_task_in_project(project_id, task_id):
         raise NotFoundException('Задачи нет в проекте!')
-    result = await uow.comment.create_comment(project_id, task_id, current_user_id, message)
+    result = await uow.comment.create_comment(project_id, task_id, current_user.user_id, message)
     await uow.session.refresh(result)
+    await uow.audit.add_log(uow, project_id=project_id, 
+                            action=AuditAction.CREATE, 
+                            performer_name=current_user.username,
+                            essence=Essense.COMMENT)
     await delete_cache(task_comments_list_key(project_id, task_id))
     return result
 
 
 async def delete_task_comment(uow: UnitOfWork, project_id: int, task_id: int, comment_id: int,
-                              current_user_id: int) -> dict:
+                              current_user: UserModel) -> dict:
     """Удалить комментарий у задачи."""
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Данного проекта не существует!')
-    if not await uow.project.is_user_in_project(project_id, current_user_id):
+    if not await uow.project.is_user_in_project(project_id, current_user.user_id):
         raise PermissionDeniedException('Текущего пользователя нет в проекте!')
     if not await uow.task.is_task_in_project(project_id, task_id):
         raise NotFoundException('Задачи нет в проекте!')
@@ -78,5 +90,9 @@ async def delete_task_comment(uow: UnitOfWork, project_id: int, task_id: int, co
     if comment_info.project_id != project_id or comment_info.task_id != task_id:
         raise ConflictException('Данные не подходят!')
     await uow.comment.delete_comment(comment_id)
+    await uow.audit.add_log(uow, project_id=project_id, 
+                            action=AuditAction.DELETE, 
+                            performer_name=current_user.username,
+                            essence=Essense.COMMENT)
     await delete_cache(task_comments_list_key(project_id, task_id))
     return {'message': 'Комментарий удален!'}

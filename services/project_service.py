@@ -3,15 +3,17 @@ from core.exceptions import (ConflictException,
 from schemas.project import ProjectCreate, ProjectMemberCheck, ProjectUpdate, UserProjectResponse
 from schemas.project import ProjectMembers
 from core.uow import UnitOfWork
+from schemas.common import AuditAction, Essense
 from cache.cache_keys import (project_key, project_tasks_key, TTL_PROJECT, project_all_pattern,
                               user_projects_pattern, user_invitations_pattern, project_task_items_pattern,
                               project_invitations_pattern, user_invitations_key, user_tasks_pattern)
 from cache.cache_service import get_cache, set_cache, delete_cache, delete_cache_by_pattern
 from core.filters import ProjectFilter, UserFilter
 from fastapi_pagination import Page, Params
+from models.user import UserModel
 
 
-async def update_project(uow: UnitOfWork, project_id: int, project_data: ProjectUpdate) -> dict:
+async def update_project(uow: UnitOfWork, project_id: int, project_data: ProjectUpdate, current_user: str) -> dict:
     """Обновление проекта."""
     project = await uow.project.get_project_by_id(project_id)
     if not project:
@@ -29,8 +31,20 @@ async def update_project(uow: UnitOfWork, project_id: int, project_data: Project
     pending_invitations = await uow.invitation.get_invitation_for_project(project_id)
     invitee_ids = {inv.invitee_id for inv, _ in pending_invitations}
     if 'project_name' in changes:
+        await uow.audit.add_log(uow, project_id=project_id, 
+                                action=AuditAction.CHANGES, 
+                                performer_name=current_user,
+                                essence=Essense.PROJECT,
+                                old_value=project.project_name,
+                                new_value=changes['project_name'])
         await uow.project.update_project_name(changes['project_name'], project_id)
     if 'project_description' in changes:
+        await uow.audit.add_log(uow, project_id=project_id, 
+                                action=AuditAction.CHANGES, 
+                                performer_name=current_user,
+                                essence=Essense.PROJECT,
+                                old_value=project.project_name,
+                                new_value=changes['project_description'])
         await uow.project.update_project_description(changes['project_description'], project_id)
     await delete_cache(project_key(project_id))
     await delete_cache_by_pattern(project_invitations_pattern(project_id))
@@ -151,13 +165,17 @@ async def get_project_members(uow: UnitOfWork, project_id: int, user_id: int,
     return await uow.project.get_all_project_participants(project_id, user_filter, params)
 
 
-async def create_project(uow: UnitOfWork, project_data: ProjectCreate, admin_id: int) -> dict:
+async def create_project(uow: UnitOfWork, project_data: ProjectCreate, admin: UserModel) -> dict:
     """Создание проекта."""
     result = await uow.project.create_project_with_admin(
         project_data.project_name,
-        project_data.project_description, admin_id
+        project_data.project_description, admin.user_id
     )
-    await delete_cache_by_pattern(user_projects_pattern(admin_id))
+    await uow.audit.add_log(uow, project_id=result.project_id, 
+                                    action=AuditAction.CREATE, 
+                                    performer_name=admin.username,
+                                    essence=Essense.PROJECT)
+    await delete_cache_by_pattern(user_projects_pattern(admin.user_id))
     return {
         'project_id': result.project_id,
         'project_name': result.project_name,
@@ -166,7 +184,7 @@ async def create_project(uow: UnitOfWork, project_data: ProjectCreate, admin_id:
     }
 
 
-async def add_user(uow: UnitOfWork, project_id: int, user_id_to_add: int) -> dict:
+async def add_user(uow: UnitOfWork, project_id: int, user_id_to_add: int, current_user: str) -> dict:
     """Добавить пользователя в проект."""
     project = await uow.project.get_project_by_id(project_id)
     if not project:
@@ -179,6 +197,11 @@ async def add_user(uow: UnitOfWork, project_id: int, user_id_to_add: int) -> dic
             if inv.invitee_id == user_id_to_add:
                 await uow.invitation.delete_invitation(inv.invitation_id)
                 break
+    await uow.audit.add_log(uow, project_id=project_id, 
+                            action=AuditAction.ADD, 
+                            performer_name=current_user,
+                            assignee_id=user_id_to_add,
+                            essence=Essense.USER)
     await uow.project.add_user(project_id, user_id_to_add)
     await delete_cache(project_key(project_id))
     await delete_cache(user_invitations_key(user_id_to_add, 'all'))
@@ -208,7 +231,7 @@ async def delete_project(uow: UnitOfWork, project_id: int) -> dict:
     return {'message': 'Проект успешно удален!'}
 
 
-async def delete_project_user(uow: UnitOfWork, project_id: int, user_id_to_del: int) -> dict:
+async def delete_project_user(uow: UnitOfWork, project_id: int, user_id_to_del: int, current_user: str) -> dict:
     """Удаляет участника из проекта."""
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Проект не найден!')
@@ -217,6 +240,11 @@ async def delete_project_user(uow: UnitOfWork, project_id: int, user_id_to_del: 
     if not await uow.project.is_user_in_project(project_id, user_id_to_del):
         raise ConflictException('Пользователь не состоит в проекте!')
     await uow.project.unassign_user_tasks_in_project(project_id, user_id_to_del)
+    await uow.audit.add_log(uow, project_id=project_id, 
+                            action=AuditAction.DELETE, 
+                            performer_name=current_user,
+                            assignee_id=user_id_to_del,
+                            essence=Essense.USER)
     await uow.project.delete_user_from_project(project_id, user_id_to_del)
     await delete_cache(project_key(project_id))
     await delete_cache(project_tasks_key(project_id))
@@ -226,20 +254,20 @@ async def delete_project_user(uow: UnitOfWork, project_id: int, user_id_to_del: 
     return {'message': 'Пользователь удален из проекта!'}
 
 
-async def leave_from_project(uow: UnitOfWork, project_id: int, current_user_id: int) -> dict:
+async def leave_from_project(uow: UnitOfWork, project_id: int, current_user: UserModel) -> dict:
     """Выйти из проекта."""
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Проект не найден!')
-    if not await uow.project.is_user_in_project(project_id, current_user_id):
+    if not await uow.project.is_user_in_project(project_id, current_user.user_id):
         raise ConflictException('Пользователь не состоит в проекте!')
     project_info = await uow.project.get_project_all_info(project_id)
     member_ids = [i.user_id for i in project_info['members']]
-    is_admin = await uow.project.is_user_admin(project_id, current_user_id)
+    is_admin = await uow.project.is_user_admin(project_id, current_user.user_id)
     new_admin_id = None
     invitee_ids: list[int] = []
     if is_admin:
         """Назначаем нового администратора или удаляем проект."""
-        new_admin_id = await uow.project.automatically_assign_admin(project_id, current_user_id)
+        new_admin_id = await uow.project.automatically_assign_admin(project_id, current_user.user_id)
         if new_admin_id is None:
             """Если участников не осталось, удаляем проект."""
             pending = await uow.invitation.get_invitation_for_project(project_id)
@@ -247,12 +275,21 @@ async def leave_from_project(uow: UnitOfWork, project_id: int, current_user_id: 
             await uow.project.delete_project(project_id)
         else:
             """Снимаем задачи и удаляем администратора из проекта."""
-            await uow.project.unassign_user_tasks_in_project(project_id, current_user_id)
-            await uow.project.delete_user_from_project(project_id, current_user_id)
+            await uow.project.unassign_user_tasks_in_project(project_id, current_user.user_id)
+            await uow.audit.add_log(uow, project_id=project_id, 
+                                            action=AuditAction.EXIT, 
+                                            performer_name=current_user.username,
+                                            essence=Essense.USER, 
+                                            assignee_id=new_admin_id)
+            await uow.project.delete_user_from_project(project_id, current_user.user_id)
     else:
         """Снимаем задачи и удаляем участника из проекта."""
-        await uow.project.unassign_user_tasks_in_project(project_id, current_user_id)
-        await uow.project.delete_user_from_project(project_id, current_user_id)
+        await uow.project.unassign_user_tasks_in_project(project_id, current_user.user_id)
+        await uow.audit.add_log(uow, project_id=project_id, 
+                                action=AuditAction.EXIT, 
+                                performer_name=current_user.username,
+                                essence=Essense.USER)
+        await uow.project.delete_user_from_project(project_id, current_user.user_id)
     if is_admin and new_admin_id is None:
         """Проект удалён — автоматический каскад по всем ключам проекта."""
         await delete_cache(project_key(project_id))
@@ -263,7 +300,7 @@ async def leave_from_project(uow: UnitOfWork, project_id: int, current_user_id: 
         await delete_cache_by_pattern(project_task_items_pattern(project_id))
     for member_id in member_ids:
         """Инвалидируем кэш для каждого участника."""
-        if member_id == current_user_id:
+        if member_id == current_user.user_id:
             """Пропускаем текущего пользователя."""
             continue
         await delete_cache_by_pattern(user_projects_pattern(member_id))

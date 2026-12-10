@@ -33,7 +33,7 @@ async def create_project_endpoint(project: ProjectCreate,
                                   user: UserModel = Depends(current_user),
                                   uow: UnitOfWork = Depends(get_uow)):
     """Создание проекта."""
-    return await create_project(uow, project, user.user_id)
+    return await create_project(uow, project, user)
 
 
 @router.get('/projects/all', response_model=Page[UserProjectResponse], tags=['Проекты'], 
@@ -48,9 +48,9 @@ async def get_member_projects_endpoint(current_user: UserModel = Depends(current
 
 @router.put('/projects/{project_id}', response_model=dict, tags=['Проекты'], summary='Обновить проект')
 async def update_project_description_endpoint(project_id: int, project: ProjectUpdate,
-                                              uow: UnitOfWork = Depends(get_uow)):
+                                              current_user: UserModel = Depends(current_user), uow: UnitOfWork = Depends(get_uow)):
     """Обновление проекта."""
-    return await update_project(uow, project_id, project)
+    return await update_project(uow, project_id, project, current_user.username)
 
 
 @router.get('/projects/{project_id}', response_model=dict, tags=['Проекты'], summary='Получить информацию о проекте')
@@ -80,33 +80,33 @@ async def get_project_members_endpoint(project_id: int, current_user: UserModel 
 @router.patch('/projects/{project_id}/members/{user_id}/role', response_model=dict, tags=['Проекты'],
               summary='Изменение роли участника')
 async def update_member_role_endpoint(project_id: int, user_id: int, role: ProjectRole,
-                                      uow: UnitOfWork = Depends(get_uow)):
+                                      current_user: UserModel = Depends(current_user), uow: UnitOfWork = Depends(get_uow)):
     """Обновление роли пользователя в проекте."""
-    return await update_member_role(uow, user_id, project_id, role.value)
+    return await update_member_role(uow, user_id, project_id, role.value, current_user)
 
 
 @router.patch('/projects/{project_id}/admin', response_model=dict, tags=['Проекты'],
               summary='Передать роль администратора')
 async def transfer_admin_endpoint(project_id: int, 
-                                  data: TransferAdminRequest,
+                                  data: TransferAdminRequest, current_user: UserModel = Depends(current_user),
                                   uow: UnitOfWork = Depends(get_uow)):
     """Админ выбирает нового админа."""
-    return await transfer_admin(uow, project_id, data.new_admin_id)
+    return await transfer_admin(uow, project_id, data.new_admin_id, current_user)
 
 
 @router.post('/projects/{project_id}/members', response_model=dict, tags=['Проекты'],
              summary='Добавить участника в проект')
 async def add_member_endpoint(project_id: int, request: AddMemberRequest,
-                              uow: UnitOfWork = Depends(get_uow)):
+                              current_user: UserModel = Depends(current_user), uow: UnitOfWork = Depends(get_uow)):
     """Добавление пользователя в проект."""
-    return await add_user(uow, project_id, request.user_id)
+    return await add_user(uow, project_id, request.user_id, current_user.username)
 
 
 @router.delete('/projects/{project_id}/members/{user_id}', response_model=dict, tags=['Проекты'], summary='Удалить участника из проекта')
 async def delete_project_member_endpoint(project_id: int, user_id: int,
-                                         uow: UnitOfWork = Depends(get_uow)):
+                                         current_user: UserModel = Depends(current_user), uow: UnitOfWork = Depends(get_uow)):
     """Удалить участника проекта."""
-    return await delete_project_user(uow, project_id, user_id)
+    return await delete_project_user(uow, project_id, user_id, current_user.username)
 
 
 @router.delete('/projects/{project_id}/leave', response_model=dict, tags=['Проекты'],

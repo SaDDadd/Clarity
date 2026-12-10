@@ -53,7 +53,7 @@ async def sending_invitations_endpoint(invitation_data: InvitationCreate, projec
                                        uow: UnitOfWork = Depends(get_uow)):
     """Отправляет приглашение в проект от администратора."""
     return await send_invitation(uow, project_id, invitation_data.user_id,
-                                 current_user.user_id, invitation_data.message)
+                                 current_user, invitation_data.message)
 
 
 @router.delete('/invitations/{invitation_id}', response_model=dict, tags=['Приглашение в проект'],
@@ -62,4 +62,4 @@ async def delete_invitation_endpoint(invitation_id: int,
                                      current_user: UserModel = Depends(current_user),
                                      uow: UnitOfWork = Depends(get_uow)):
     """Удаляет приглашение. Доступно администратору проекта или отправителю."""
-    return await delete_invitation(uow, invitation_id, current_user.user_id)
+    return await delete_invitation(uow, invitation_id, current_user)

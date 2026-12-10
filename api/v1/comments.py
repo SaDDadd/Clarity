@@ -18,7 +18,7 @@ async def update_comment_endpoint(message: TaskCommentCreate, project_id: int, t
                                   comment_id: int, current_user: UserModel = Depends(current_user),
                                   uow: UnitOfWork = Depends(get_uow)):
     """Обновление комментария."""
-    return await update_comment(uow, project_id, task_id, comment_id, message.comment_text, current_user.user_id)
+    return await update_comment(uow, project_id, task_id, comment_id, message.comment_text, current_user)
 
 
 @router.get('/projects/{project_id}/tasks/{task_id}/comments', response_model=Page[TaskCommentResponse], tags=['Комментарии'],
@@ -38,7 +38,7 @@ async def create_task_comment_endpoint(message: TaskCommentCreate, project_id: i
                                        current_user: UserModel = Depends(current_user),
                                        uow: UnitOfWork = Depends(get_uow)):
     """Написать комментарий к задаче проекта."""
-    return await create_task_comment(uow, project_id, task_id, message.comment_text, current_user.user_id)
+    return await create_task_comment(uow, project_id, task_id, message.comment_text, current_user)
 
 
 @router.delete('/projects/{project_id}/tasks/{task_id}/comments/{comment_id}', response_model=dict, tags=['Комментарии'],
@@ -47,4 +47,4 @@ async def delete_task_comment_endpoint(project_id: int, task_id: int, comment_id
                                       current_user: UserModel = Depends(current_user),
                                       uow: UnitOfWork = Depends(get_uow)):
     """Удаление комментария задачи."""
-    return await delete_task_comment(uow, project_id, task_id, comment_id, current_user.user_id)
+    return await delete_task_comment(uow, project_id, task_id, comment_id, current_user)

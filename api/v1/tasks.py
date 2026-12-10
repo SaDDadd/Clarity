@@ -22,7 +22,7 @@ async def update_task_endpoint(project_id: int, task_id: int, task: TaskUpdate,
                                current_user: UserModel = Depends(current_user),
                                uow: UnitOfWork = Depends(get_uow)):
     """Обновляет задачу. Доступно участникам проекта."""
-    return await update_task(uow, project_id, task_id, current_user.user_id, task)
+    return await update_task(uow, project_id, task_id, current_user, task)
 
 
 @router.get('/tasks', response_model=Page[TaskResponse], tags=['Задачи'],
@@ -87,7 +87,7 @@ async def change_status_endpoint(task: TaskStatusUpdate, project_id: int, task_i
                                  current_user: UserModel = Depends(current_user),
                                  uow: UnitOfWork = Depends(get_uow)):
     """Изменяет статус задачи. Доступно участникам проекта."""
-    return await change_status(uow, project_id, task_id, current_user.user_id,
+    return await change_status(uow, project_id, task_id, current_user,
                                task.task_status)
 
 
@@ -97,7 +97,7 @@ async def create_task_endpoint(project_id: int, task: TaskCreate,
                                current_user: UserModel = Depends(current_user),
                                uow: UnitOfWork = Depends(get_uow)):
     """Создаёт новую задачу в проекте. Доступно участникам проекта."""
-    return await create_task(uow, project_id, current_user.user_id, task)
+    return await create_task(uow, project_id, current_user, task)
 
 
 @router.delete('/projects/{project_id}/tasks/{task_id}', response_model=dict, tags=['Задачи'],
@@ -106,4 +106,4 @@ async def delete_task_endpoint(project_id: int, task_id: int,
                                current_user: UserModel = Depends(current_user),
                                uow: UnitOfWork = Depends(get_uow)):
     """Удаляет задачу. Доступно участникам проекта."""
-    return await delete_task(uow, project_id, task_id, current_user.user_id)
+    return await delete_task(uow, project_id, task_id, current_user)
