@@ -186,6 +186,7 @@ function render() {
     renderViewButtons();
     renderUser();
     updateMembersFab();
+    updateAuditButton();
     renderContent();
 }
 

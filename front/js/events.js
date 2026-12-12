@@ -290,6 +290,7 @@ elements.projectModal.addEventListener("click", event => {
 
 document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
+        if (!elements.auditModal.classList.contains("hidden")) { closeAuditModal(); return; }
         if (!elements.taskModal.classList.contains("hidden") && !commentsSection.classList.contains("hidden")) {
             hideTaskComments();
             return;

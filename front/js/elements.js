@@ -40,6 +40,8 @@ const elements = {
     taskMenu: document.getElementById("taskMenu"),
     filterMenu: document.getElementById("filterMenu"),
     sortMenu: document.getElementById("sortMenu"),
+    auditButton: document.getElementById("auditButton"),
+    auditModal: document.getElementById("auditModal"),
     filterButton: document.getElementById("filterButton"),
     sortButton: document.getElementById("sortButton"),
     filterStatus: document.getElementById("filterStatus"),

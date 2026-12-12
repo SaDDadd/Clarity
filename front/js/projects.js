@@ -115,23 +115,54 @@ const confirmedMemberRoles = new Map();
 const MEMBER_ROLE_SYNC_TTL = 125000; // TTL кэша проекта на сервере (120 с) + запас
 
 // Согласование подтверждённых изменений с очередным ответом сервера
-function reconcileMemberRoles(project) {
+function reconcileMemberRoles(project, freshRoles = new Map()) {
     const changes = confirmedMemberRoles.get(project.id);
     if (!changes) return;
 
     for (const [userId, change] of changes) {
-        const member = project.members.find(item => Number(item.user_id ?? item.id) === userId);
-        // Не подменяем администратора, удалённых участников и изменения из другой сессии.
         if (change.generation !== sessionGeneration || change.adminId !== project.adminId ||
-            userId === project.adminId || !member || member.role === change.role ||
+            userId === project.adminId || !project.memberIds.includes(userId) ||
             Date.now() >= change.expiresAt) {
             changes.delete(userId);
             continue;
         }
-        // PATCH уже выполнен успешно: не откатываем роль устаревшим GET.
-        member.role = change.role;
+        const freshRole = freshRoles.get(userId);
+        if (freshRole === change.role) change.confirmed = true;
+        else if (freshRole && change.confirmed) {
+            changes.delete(userId);
+            continue;
+        }
+        const member = project.members.find(item => Number(item.user_id ?? item.id) === userId);
+        if (member) member.role = change.role;
+        else project.members.push({ user_id: userId, role: change.role });
     }
     if (!changes.size) confirmedMemberRoles.delete(project.id);
+}
+
+// Согласование кэшированных деталей проекта со списком участников из отдельного API.
+function mergeProjectMembers(project, accounts) {
+    const freshRoles = new Map();
+    for (const account of accounts) {
+        const uid = Number(account.user_id ?? account.id);
+        if (!Number.isInteger(uid) || uid <= 0) continue;
+        const role = account.role_project ?? account.role;
+        let member = project.members.find(item => Number(item.user_id ?? item.id) === uid);
+        if (!member) {
+            member = { user_id: uid };
+            project.members.push(member);
+        }
+        if (account.username != null) {
+            member.username = Array.isArray(account.username) ? account.username.join("") : account.username;
+            if (member.username) userCache.set(uid, cleanNickname(member.username));
+        }
+        if (account.email != null) member.email = account.email;
+        if (["admin", "curator", "member"].includes(role)) {
+            freshRoles.set(uid, role);
+            member.role = uid === project.adminId ? "admin" : role === "curator" ? "curator" : "member";
+        } else if (!member.role) member.role = uid === project.adminId ? "admin" : "member";
+        if (uid !== project.adminId && !project.memberIds.includes(uid)) project.memberIds.push(uid);
+    }
+    return freshRoles;
 }
 // Отмена применения устаревших данных проекта
 function invalidateProjectReads(projectId) {
@@ -181,6 +212,7 @@ async function loadWorkspaceFromServer() {
                     ...member, role: Number(member.user_id) === project.adminId ? "admin" : member.role === "curator" ? "curator" : "member"
                 }));
             }
+            reconcileMemberRoles(project);
             return project;
         });
 
@@ -228,17 +260,12 @@ async function loadProjectDetails(projectId) {
 
     if (generation !== sessionGeneration || projectRequests.get(id) !== request || !getProject(id)) return;
     const mappedProject = mapProjectFromServer(detailsResult);
-    for (const account of memberResult) {
-        const uid = Number(account.user_id);
-        const member = mappedProject.members.find(item => Number(item.user_id) === uid);
-        if (member) Object.assign(member, { username: account.username, email: account.email });
-        if (account.username) userCache.set(uid, cleanNickname(account.username));
-    }
+    const freshRoles = mergeProjectMembers(mappedProject, memberResult);
     for (const member of mappedProject.members) {
         if (member.username) userCache.set(Number(member.user_id), cleanNickname(member.username));
     }
     if (mappedProject.id !== id) throw new Error("Сервер вернул другой проект");
-    reconcileMemberRoles(mappedProject);
+    reconcileMemberRoles(mappedProject, freshRoles);
     const index = projects.findIndex(project => Number(project.id) === id);
     if (index >= 0) projects[index] = mappedProject;
     else projects.push(mappedProject);
@@ -437,6 +464,7 @@ async function changeMemberRole(projectId, userId, role) {
         confirmedMemberRoles.get(project.id).set(id, {
             role, generation, adminId: live.adminId, expiresAt: Date.now() + MEMBER_ROLE_SYNC_TTL
         });
+        if (Number(currentProjectId) === project.id) currentProjectDetails = live;
         if (Number(elements.projectForm.dataset.editingId) === project.id) renderProjectMembers(project.id);
         if (!elements.membersModal.classList.contains("hidden") && Number(currentProjectId) === project.id) renderMembersModal();
         await refreshProjectAfterWrite(project.id, generation);

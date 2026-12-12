@@ -56,7 +56,7 @@ function hideDialog(modal) {
 }
 // Получение текущего открытого диалога
 function activeDialog() {
-    return [elements.taskModal, elements.projectModal, elements.membersModal].find(modal => !modal.classList.contains("hidden"));
+    return [elements.taskModal, elements.projectModal, elements.membersModal, elements.auditModal].find(modal => !modal.classList.contains("hidden"));
 }
 document.addEventListener("keydown", event => {
     const modal = activeDialog();

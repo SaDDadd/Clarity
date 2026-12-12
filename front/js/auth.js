@@ -139,6 +139,8 @@ function clearAccountSession() {
     closeTaskModal();
     closeProjectModal();
     closeMembersModal();
+    closeAuditModal();
+    updateAuditButton();
     closeAllFloatingMenus();
     applyTheme();
     showAuthScreen("login");
