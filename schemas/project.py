@@ -20,7 +20,7 @@ class ProjectMemberCheck(BaseModel):
 
 class ProjectMembers(BaseModel):
     user_id: int
-    username: set
+    username: str
     email: EmailStr
     role_project: ProjectRole
 

@@ -179,7 +179,7 @@ async def change_status(uow: UnitOfWork, project_id: int, task_id: int, current_
         raise NotFoundException('Задачи нет в проекте!')
     task = await uow.task.get_task_by_id(task_id)
     assignee = task.assigned_to if task else None
-    old_value=(task.task_status).value
+    old_value = task.task_status
     changed = await uow.task.update_task_status(project_id, task_id, task_status.value)
     if not changed:
         return {'message': 'Статус уже установлен!'}

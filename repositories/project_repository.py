@@ -320,7 +320,7 @@ class ProjectRepository:
         return await apaginate(self.session, query, params=params, transformer=lambda rows: [ProjectMembers(user_id=row[0].user_id,
                                                                                             username=row[0].username,
                                                                                             email=row[0].email,
-                                                                                            role_project=row[1].role_project) for row in rows])
+                                                                                            role_project=row[1]) for row in rows])
 
 
     async def create_project_with_admin(self, name: str, description: str | None, admin_id: int) -> ProjectModel:
