@@ -76,7 +76,7 @@ async def get_project_tasks(uow: UnitOfWork, project_id: int, current_user_id: i
     if not await uow.project.is_user_in_project(project_id, current_user_id):
         raise PermissionDeniedException('Пользователя нет в проекте!')
     data = await uow.task.get_project_tasks(project_id, task_filter, params)
-    items = await _serialize_tasks( current_user_id, data.items)
+    items = await _serialize_tasks(uow, current_user_id, data.items)
     return Page[TaskResponse](
         items=items, 
         total=data.total, 
@@ -91,7 +91,7 @@ async def get_all_user_tasks(uow: UnitOfWork, current_user_id: int,
                              params: Params | None = None) -> Page[TaskResponse]:
     """Получить все задачи пользователя."""
     data = await uow.task.get_all_tasks_for_user(current_user_id, task_filter, params)
-    items = await _serialize_tasks( current_user_id, data.items)
+    items = await _serialize_tasks(uow, current_user_id, data.items)
     return Page[TaskResponse](
         items=items, 
         total=data.total, 
@@ -106,7 +106,7 @@ async def get_favorite_tasks(uow: UnitOfWork, current_user_id: int,
                              params: Params | None = None) -> Page[TaskResponse]:
     """Получить избранные задачи пользователя."""
     data = await uow.task.get_favorite_tasks_for_user(current_user_id, task_filter, params)
-    items = await _serialize_tasks( current_user_id, data.items)
+    items = await _serialize_tasks(uow, current_user_id, data.items)
     return Page[TaskResponse](
         items=items,
         total=data.total,
@@ -145,7 +145,7 @@ async def get_tasks_user(uow: UnitOfWork, current_user_id: int,
                          params: Params | None = None) -> Page[dict]:
     """Возвращает все задачи, назначенные на пользователя."""
     data = await uow.task.get_tasks_by_user(current_user_id, task_filter, params)
-    items = await _serialize_tasks( current_user_id, data.items)
+    items = await _serialize_tasks(uow, current_user_id, data.items)
     return Page[TaskResponse](
         items=items,
         total=data.total,

@@ -1,7 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi_pagination import Page
+from fastapi_pagination import Page, Params
 from fastapi_pagination.ext.sqlalchemy import apaginate
-from schemas.audit_logs import AuditlogsResponse
 from models.audit_logs import AuditLogsModel
 from core.filters import AuditLogsFilter
 from sqlalchemy import select
@@ -15,14 +14,15 @@ class AuditRepository():
 
 
     async def get_logs(self, project_id: int, 
-                       filter: AuditLogsFilter | None = None) -> Page[AuditLogsModel]:
+                       filter: AuditLogsFilter | None = None, 
+                       params: Params | None = None) -> Page[AuditLogsModel]:
         """Возвращаем все логи проекта."""
         query = select(AuditLogsModel).where(
             AuditLogsModel.project_id == project_id).order_by(
                 AuditLogsModel.create_date.desc(), AuditLogsModel.id.desc())
         if filter:
             query = filter.filter(query)
-        return await apaginate(self.session, query)
+        return await apaginate(self.session, query, params=params)
 
 
     async def add_log(self, 
