@@ -1,11 +1,10 @@
-import datetime
-
 from core.exceptions import (NotFoundException,
     PermissionDeniedException, LackOfInformationException)
 from schemas.task import TaskResponse, TaskCreate, TaskUpdate
 from schemas.common import TaskStatus
 from core.uow import UnitOfWork
-from cache.cache_keys import task_key, TTL_TASK, project_tasks_key, user_tasks_pattern, task_comments_list_key
+from cache.cache_keys import (task_key, TTL_TASK, project_tasks_key, user_tasks_pattern, 
+                              task_comments_list_key)
 from cache.cache_service import get_cache, delete_cache, set_cache, delete_cache_by_pattern
 from core.filters import TaskFilter
 from fastapi_pagination import Page, Params
@@ -48,14 +47,16 @@ async def update_task(uow: UnitOfWork, project_id: int, task_id: int, current_us
     old_task = await uow.task.get_task_by_id(task_id)
     old_assignee = old_task.assigned_to if old_task else None
     new_assignee = update_data.get('assigned_to', old_assignee)
-    await uow.audit.add_log(uow, project_id=project_id, 
-                            action=AuditAction.CHANGES, 
-                            performer_name=current_user.username,
-                            essence=Essense.TASK, 
-                            assignee_id=new_assignee,
-                            old_value=json.dumps(old_task, default=str),
-                            new_value=json.dumps(update_data, default=str))
+    old_data = TaskResponse.model_validate(old_task).model_dump(mode='json')
+    old_value = json.dumps(old_data, ensure_ascii=False)
     await uow.task.update_task_by_id(project_id, task_id, update_data)
+    await uow.audit.add_log( project_id=project_id, 
+                                action=AuditAction.CHANGES, 
+                                performer_name=current_user.username,
+                                essence=Essense.TASK, 
+                                assignee_id=new_assignee,
+                                old_value=old_value,
+                                new_value=json.dumps(update_data, default=str))
     await delete_cache(task_key(project_id, task_id))
     await delete_cache(project_tasks_key(project_id))
     await delete_cache_by_pattern(user_tasks_pattern(current_user.user_id))
@@ -75,7 +76,7 @@ async def get_project_tasks(uow: UnitOfWork, project_id: int, current_user_id: i
     if not await uow.project.is_user_in_project(project_id, current_user_id):
         raise PermissionDeniedException('Пользователя нет в проекте!')
     data = await uow.task.get_project_tasks(project_id, task_filter, params)
-    items = await _serialize_tasks(uow, current_user_id, data.items)
+    items = await _serialize_tasks( current_user_id, data.items)
     return Page[TaskResponse](
         items=items, 
         total=data.total, 
@@ -90,7 +91,7 @@ async def get_all_user_tasks(uow: UnitOfWork, current_user_id: int,
                              params: Params | None = None) -> Page[TaskResponse]:
     """Получить все задачи пользователя."""
     data = await uow.task.get_all_tasks_for_user(current_user_id, task_filter, params)
-    items = await _serialize_tasks(uow, current_user_id, data.items)
+    items = await _serialize_tasks( current_user_id, data.items)
     return Page[TaskResponse](
         items=items, 
         total=data.total, 
@@ -100,11 +101,12 @@ async def get_all_user_tasks(uow: UnitOfWork, current_user_id: int,
     )
 
 
-async def get_favorite_tasks(uow: UnitOfWork, current_user_id: int, task_filter: TaskFilter | None = None,
+async def get_favorite_tasks(uow: UnitOfWork, current_user_id: int, 
+                             task_filter: TaskFilter | None = None,
                              params: Params | None = None) -> Page[TaskResponse]:
     """Получить избранные задачи пользователя."""
     data = await uow.task.get_favorite_tasks_for_user(current_user_id, task_filter, params)
-    items = await _serialize_tasks(uow, current_user_id, data.items)
+    items = await _serialize_tasks( current_user_id, data.items)
     return Page[TaskResponse](
         items=items,
         total=data.total,
@@ -114,7 +116,8 @@ async def get_favorite_tasks(uow: UnitOfWork, current_user_id: int, task_filter:
     )
 
 
-async def get_task_info(uow: UnitOfWork, project_id: int, current_user_id: int, task_id: int) -> dict:
+async def get_task_info(uow: UnitOfWork, project_id: int, current_user_id: int, 
+                        task_id: int) -> dict:
     """Возвращает информацию о задаче."""
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Данного проекта не существует!')
@@ -137,11 +140,12 @@ async def get_task_info(uow: UnitOfWork, project_id: int, current_user_id: int, 
     return data
 
 
-async def get_tasks_user(uow: UnitOfWork, current_user_id: int, task_filter: TaskFilter | None = None, 
+async def get_tasks_user(uow: UnitOfWork, current_user_id: int, 
+                         task_filter: TaskFilter | None = None, 
                          params: Params | None = None) -> Page[dict]:
     """Возвращает все задачи, назначенные на пользователя."""
     data = await uow.task.get_tasks_by_user(current_user_id, task_filter, params)
-    items = await _serialize_tasks(uow, current_user_id, data.items)
+    items = await _serialize_tasks( current_user_id, data.items)
     return Page[TaskResponse](
         items=items,
         total=data.total,
@@ -175,14 +179,15 @@ async def change_status(uow: UnitOfWork, project_id: int, task_id: int, current_
         raise NotFoundException('Задачи нет в проекте!')
     task = await uow.task.get_task_by_id(task_id)
     assignee = task.assigned_to if task else None
+    old_value=(task.task_status).value
     changed = await uow.task.update_task_status(project_id, task_id, task_status.value)
     if not changed:
         return {'message': 'Статус уже установлен!'}
-    await uow.audit.add_log(uow, project_id=project_id, 
+    await uow.audit.add_log( project_id=project_id, 
                             action=AuditAction.CHANGES, 
                             performer_name=current_user.username,
                             essence=Essense.TASK, 
-                            old_value=(task.task_status).value,
+                            old_value=old_value,
                             new_value=task_status.value)
     if assignee is not None and assignee != current_user.user_id:
         await delete_cache_by_pattern(user_tasks_pattern(assignee))
@@ -199,8 +204,8 @@ async def create_task(uow: UnitOfWork, project_id: int, current_user: UserModel,
     if not await uow.project.is_user_in_project(project_id, current_user.user_id):
         raise PermissionDeniedException('Текущего пользователя нет в проекте!')
     result = await uow.task.create_task(project_id, task)
-    await uow.audit.add_log(uow, project_id=project_id, 
-                            action=AuditAction.CHANGES, 
+    await uow.audit.add_log(project_id=project_id, 
+                            action=AuditAction.CREATE, 
                             performer_name=current_user.username,
                             essence=Essense.TASK)
     await uow.session.refresh(result)
@@ -219,7 +224,7 @@ async def delete_task(uow: UnitOfWork, project_id: int, task_id: int, current_us
     if not await uow.task.is_task_in_project(project_id, task_id):
         raise NotFoundException('Задачи нет в проекте!')
     await uow.task.delete_task(task_id)
-    await uow.audit.add_log(uow, project_id=project_id, 
+    await uow.audit.add_log( project_id=project_id, 
                             action=AuditAction.DELETE, 
                             performer_name=current_user.username,
                             essence=Essense.TASK)

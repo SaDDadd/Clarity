@@ -25,8 +25,8 @@ async def user_invitations_endpoint(current_user: UserModel = Depends(current_us
     return await get_user_invitations(uow, current_user.user_id, invitation_filter, params)
 
 
-@router.get('/invitations/project/{project_id}', response_model=Page[InvitationResponse], tags=['Приглашение в проект'],
-            summary='Список приглашений в проект')
+@router.get('/invitations/project/{project_id}', response_model=Page[InvitationResponse], 
+            tags=['Приглашение в проект'], summary='Список приглашений в проект')
 async def project_invitations_endpoint(project_id: int,
                                        invitation_filter: InvitationFilter = FilterDepends(InvitationFilter),
                                        params: Params = Depends(),

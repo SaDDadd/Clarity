@@ -64,7 +64,8 @@ def create_access_token(data: dict) -> str:
     """Создание токена доступ."""
     token_data = {'sub': data['sub'], 
                   'username': data.get('username')}
-    return create_jwt(token_type=ACCESS_TOKEN, token_data=token_data, expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
+    return create_jwt(token_type=ACCESS_TOKEN, token_data=token_data, 
+                      expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES))
     
 
 def create_refresh_token(data: dict) -> str:

@@ -8,10 +8,11 @@ from cache.cache_keys import (user_key, user_all_pattern, user_projects_pattern,
                                 user_invitations_pattern, project_all_pattern, project_key, TTL_USER,
                                 user_tasks_pattern, project_invitations_key, task_comments_list_key)
 from cache.cache_service import (set_cache, get_cache, delete_cache, delete_cache_by_pattern)
-from fastapi_pagination import Params
+from fastapi_pagination import Params, Page
 
 
-async def update_user_username(uow: UnitOfWork, user_data: UpdateUsernameRequest, current_user_id: int) -> dict:
+async def update_user_username(uow: UnitOfWork, user_data: UpdateUsernameRequest, 
+                               current_user_id: int) -> dict:
     """Изменить имя пользователя."""
     user = await uow.user.get_by_id(current_user_id)
     if not user:
@@ -28,7 +29,8 @@ async def update_user_username(uow: UnitOfWork, user_data: UpdateUsernameRequest
     return {'message': 'Имя пользователя обновлено!'}
 
 
-async def update_user_email(uow: UnitOfWork, user_data: UpdateEmailRequest, current_user_id: int) -> dict:
+async def update_user_email(uow: UnitOfWork, user_data: UpdateEmailRequest, 
+                            current_user_id: int) -> dict:
     """Изменить email пользователя."""
     user = await uow.user.get_by_id(current_user_id)
     if not user:
@@ -43,7 +45,7 @@ async def update_user_email(uow: UnitOfWork, user_data: UpdateEmailRequest, curr
 
 
 async def search_by_username(uow: UnitOfWork, search_user: str, 
-                             params: Params | None = None):
+                             params: Params | None = None) -> Page[UserSearchResponse]:
     """Поиск пользователя по имени."""
     return await uow.user.search_by_username(search_user, params)
 

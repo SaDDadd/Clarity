@@ -35,7 +35,8 @@ async def get_tasks_user_endpoint(current_user: UserModel = Depends(current_user
     return await get_tasks_user(uow, current_user.user_id, task_filter, params)
 
 
-@router.get('/tasks/all', response_model=Page[TaskResponse], tags=['Задачи'], summary='Все задачи из доступных проектов.')
+@router.get('/tasks/all', response_model=Page[TaskResponse], tags=['Задачи'], 
+            summary='Все задачи из доступных проектов.')
 async def get_all_user_tasks_endpoint(current_user: UserModel = Depends(current_user),
                                       task_filter: TaskFilter = FilterDepends(TaskFilter),
                                       params: Params = Depends(),
@@ -44,7 +45,8 @@ async def get_all_user_tasks_endpoint(current_user: UserModel = Depends(current_
     return await get_all_user_tasks(uow, current_user.user_id, task_filter, params)
 
 
-@router.get('/tasks/favorites', response_model=Page[TaskResponse], tags=['Задачи'], summary='Получить избранные задачи.')
+@router.get('/tasks/favorites', response_model=Page[TaskResponse], tags=['Задачи'], 
+            summary='Получить избранные задачи.')
 async def get_favorite_tasks_endpoint(current_user: UserModel = Depends(current_user),
                                       task_filter: TaskFilter = FilterDepends(TaskFilter),
                                       params: Params = Depends(),

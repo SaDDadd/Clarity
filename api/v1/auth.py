@@ -36,13 +36,15 @@ def _clear_refresh_cookie(response: Response) -> None:
     )
 
 
-@router.post('/auth/register', response_model=dict, tags=['Аутентификация'], summary='Регистрация пользователя', status_code=201)
+@router.post('/auth/register', response_model=dict, tags=['Аутентификация'], 
+             summary='Регистрация пользователя', status_code=201)
 async def user_registration_endpoint(user: UserRegister, uow: UnitOfWork = Depends(get_uow)):
     """Регистрация пользователя."""
     return await register_user(uow, user)
 
 
-@router.post('/auth/login', response_model=AccessToken, tags=['Аутентификация'], summary='Логин пользователя')
+@router.post('/auth/login', response_model=AccessToken, tags=['Аутентификация'], 
+             summary='Логин пользователя')
 async def user_log_endpoint(user: UserLogin, response: Response, uow: UnitOfWork = Depends(get_uow)):
     """Логин пользователя."""
     tokens = await login_user(uow, user)

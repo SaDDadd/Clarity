@@ -3,7 +3,8 @@ from fastapi import APIRouter, Depends
 from core.dependencies import current_user, get_uow
 from core.uow import UnitOfWork
 from models.user import UserModel
-from schemas.user import UpdateEmailRequest, UpdateUsernameRequest, UpdatePasswordRequest, UserResponse, UserSearchResponse
+from schemas.user import (UpdateEmailRequest, UpdateUsernameRequest, UpdatePasswordRequest, 
+                            UserResponse, UserSearchResponse)
 from services.user_service import (update_user_email, update_user_username, update_user_password, 
                                    search_by_username, delete_profile, get_profile_info, get_user_by_id)
 from fastapi_pagination import Params, Page
@@ -37,13 +38,15 @@ async def get_profile_endpoint(current_user: UserModel = Depends(current_user)):
     return await get_profile_info(current_user)
 
 
-@router.get('/users/search', response_model = Page[UserSearchResponse], tags=['Пользователи'], summary='Поиск пользователя по нику')
+@router.get('/users/search', response_model = Page[UserSearchResponse], 
+            tags=['Пользователи'], summary='Поиск пользователя по нику')
 async def search_users(search_user: str, params: Params = Depends(), uow: UnitOfWork = Depends(get_uow)):
     """Поиск пользователей."""
     return await search_by_username(uow, search_user, params)
 
 
-@router.get('/users/{user_id}', response_model=UserSearchResponse, tags=['Пользователи'], summary='Получить пользователя по ID')
+@router.get('/users/{user_id}', response_model=UserSearchResponse, 
+            tags=['Пользователи'], summary='Получить пользователя по ID')
 async def get_user_by_id_endpoint(user_id: int, uow: UnitOfWork = Depends(get_uow)):
     """Возвращает публичную карточку пользователя (id, username, email)."""
     return await get_user_by_id(uow, user_id)

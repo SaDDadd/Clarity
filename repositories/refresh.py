@@ -1,7 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
 from models.refresh_token import RefreshTokenModel
-from models.user import UserModel
 import datetime
 
 

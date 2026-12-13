@@ -14,20 +14,25 @@ from models.user import UserModel
 
 
 async def get_user_invitations(uow: UnitOfWork, current_user_id: int,
-                    invitation_filter: InvitationFilter | None = None, params: Params | None = None) -> Page[InvitationResponse]:
+                    invitation_filter: InvitationFilter | None = None, 
+                    params: Params | None = None) -> Page[InvitationResponse]:
     """Приглашения пользователя с project_name."""
-    return await uow.invitation.get_invitation_by_user_with_project(current_user_id, invitation_filter, params)
+    return await uow.invitation.get_invitation_by_user_with_project(current_user_id, 
+                                                                    invitation_filter, params)
     
 
 async def get_project_invitations(uow: UnitOfWork, project_id: int,
-                                  invitation_filter: InvitationFilter | None = None, params: Params | None = None) -> Page[InvitationResponse]:
+                                  invitation_filter: InvitationFilter | None = None, 
+                                  params: Params | None = None) -> Page[InvitationResponse]:
     """Возвращает приглашения проекта с учётом прав доступа."""
     if not await uow.project.get_project_by_id(project_id):
         raise NotFoundException('Проект не найден!')
-    return await uow.invitation.get_invitation_for_project_pagination(project_id, invitation_filter, params)
+    return await uow.invitation.get_invitation_for_project_pagination(project_id, 
+                                                                      invitation_filter, params)
 
 
-async def response_to_invitation(uow: UnitOfWork, invitation_id: int, action: InvitationAction, current_user: UserModel) -> dict:
+async def response_to_invitation(uow: UnitOfWork, invitation_id: int, action: InvitationAction, 
+                                 current_user: UserModel) -> dict:
     """Обрабатывает ответ на приглашение."""
     invitation = await uow.invitation.get_invitation_by_id(invitation_id)
     if not invitation:
@@ -43,12 +48,11 @@ async def response_to_invitation(uow: UnitOfWork, invitation_id: int, action: In
     await uow.invitation.update_invitation_status(invitation_id, action.value)
     if action == InvitationAction.ACCEPTED:
         await uow.project.add_user(project_id, invitee_id)
-        await uow.audit.add_log(uow, project_id=project_id, 
+        await uow.audit.add_log(project_id=project_id, 
                             action=AuditAction.ADD, 
                             performer_name=current_user.username,
                             assignee_id=current_user.user_id,
                             essence=Essense.USER)
-    if action == InvitationAction.ACCEPTED:
         """Инвалидируем кэш проекта и списков проектов пользователя."""
         await delete_cache(project_key(project_id))
         await delete_cache(user_projects_key(invitee_id, 'all'))
@@ -57,7 +61,8 @@ async def response_to_invitation(uow: UnitOfWork, invitation_id: int, action: In
     return {'message': f'Приглашение {action.value}!'}
 
 
-async def send_invitation(uow: UnitOfWork, project_id: int, user_id: int, current_user: UserModel, message: str) -> dict:
+async def send_invitation(uow: UnitOfWork, project_id: int, user_id: int, 
+                          current_user: UserModel, message: str) -> dict:
     """Отправляет приглашение."""
     project = await uow.project.get_project_by_id(project_id)
     if not project:
@@ -68,9 +73,10 @@ async def send_invitation(uow: UnitOfWork, project_id: int, user_id: int, curren
         raise MemberAlreadyInProjectException('Пользователь уже является участником проекта!')
     if await uow.invitation.get_pending_invitation(project_id, user_id):
         raise ConflictException('Приглашение уже отправлено!')
-    result = await uow.invitation.create_invitation(project_id, current_user.user_id, user_id, message)
+    result = await uow.invitation.create_invitation(project_id, current_user.user_id, 
+                                                        user_id, message)
     await uow.session.refresh(result)
-    await uow.audit.add_log(uow, project_id=project_id, 
+    await uow.audit.add_log(project_id=project_id, 
                             action=AuditAction.SENT, 
                             performer_name=current_user.username,
                             assignee_id=user_id,
@@ -81,7 +87,8 @@ async def send_invitation(uow: UnitOfWork, project_id: int, user_id: int, curren
     return answer
 
 
-async def delete_invitation(uow: UnitOfWork, invitation_id: int, current_user: UserModel) -> dict:
+async def delete_invitation(uow: UnitOfWork, invitation_id: int, 
+                            current_user: UserModel) -> dict:
     """Удаляем приглашение."""
     invitation = await uow.invitation.get_invitation_by_id(invitation_id)
     if not invitation:
@@ -89,7 +96,7 @@ async def delete_invitation(uow: UnitOfWork, invitation_id: int, current_user: U
     if invitation.status_invited != 'pending':
         raise InvitationAlreadyProcessedException('Приглашение уже обработано!')
     await uow.invitation.delete_invitation(invitation_id)
-    await uow.audit.add_log(uow, project_id=invitation.project_id, 
+    await uow.audit.add_log(project_id=invitation.project_id, 
                             action=AuditAction.DELETE, 
                             performer_name=current_user.username,
                             assignee_id=invitation.invitee_id,

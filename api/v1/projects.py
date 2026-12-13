@@ -18,7 +18,8 @@ from schemas.project import ProjectMembers
 router = APIRouter()
 
 
-@router.get('/projects', response_model=Page[UserProjectResponse], tags=['Проекты'], summary='Проекты пользователя, где он admin.')
+@router.get('/projects', response_model=Page[UserProjectResponse], tags=['Проекты'], 
+            summary='Проекты пользователя, где он admin.')
 async def get_projects_admin_endpoint(user: UserModel = Depends(current_user),
                                       project_filter: ProjectFilter = FilterDepends(ProjectFilter),
                                       params: Params = Depends(),
@@ -48,7 +49,8 @@ async def get_member_projects_endpoint(current_user: UserModel = Depends(current
 
 @router.put('/projects/{project_id}', response_model=dict, tags=['Проекты'], summary='Обновить проект')
 async def update_project_description_endpoint(project_id: int, project: ProjectUpdate,
-                                              current_user: UserModel = Depends(current_user), uow: UnitOfWork = Depends(get_uow)):
+                                              current_user: UserModel = Depends(current_user), 
+                                              uow: UnitOfWork = Depends(get_uow)):
     """Обновление проекта."""
     return await update_project(uow, project_id, project, current_user.username)
 
@@ -102,9 +104,11 @@ async def add_member_endpoint(project_id: int, request: AddMemberRequest,
     return await add_user(uow, project_id, request.user_id, current_user.username)
 
 
-@router.delete('/projects/{project_id}/members/{user_id}', response_model=dict, tags=['Проекты'], summary='Удалить участника из проекта')
+@router.delete('/projects/{project_id}/members/{user_id}', response_model=dict, 
+               tags=['Проекты'], summary='Удалить участника из проекта')
 async def delete_project_member_endpoint(project_id: int, user_id: int,
-                                         current_user: UserModel = Depends(current_user), uow: UnitOfWork = Depends(get_uow)):
+                                         current_user: UserModel = Depends(current_user), 
+                                         uow: UnitOfWork = Depends(get_uow)):
     """Удалить участника проекта."""
     return await delete_project_user(uow, project_id, user_id, current_user.username)
 

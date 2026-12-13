@@ -1,6 +1,6 @@
 from core.exceptions import AuthenticationException, ConflictException
-from core.security import create_access_token, async_hash_password, async_verify_password, \
-                create_refresh_token, decode_token, hash_token
+from core.security import (create_access_token, async_hash_password, async_verify_password,
+                create_refresh_token, decode_token, hash_token)
 from core.database import AsyncSessionLocal
 from schemas.auth import Token, UserLogin, UserRegister
 from core.uow import UnitOfWork
@@ -22,7 +22,8 @@ async def login_user(uow: UnitOfWork, user_data: UserLogin) -> Token:
                             jti=payload['jti'],
                             token_hash=hash_token(refresh_token),
                             create_date=datetime.now(timezone.utc).replace(tzinfo=None),
-                            expires_date=datetime.fromtimestamp(payload['exp'], tz=timezone.utc).replace(tzinfo=None))
+                            expires_date=datetime.fromtimestamp(payload['exp'], 
+                                                                tz=timezone.utc).replace(tzinfo=None))
     return Token(
         access_token=access_token,
         refresh_token=refresh_token
@@ -62,8 +63,9 @@ async def rotate_refresh_token(user: UserModel, payload: dict, uow: UnitOfWork) 
     await uow.token.create(user_id=user.user_id, 
                             jti=new_payload['jti'], 
                             token_hash=hash_token(new_refresh),
-                            create_date=datetime.now(timezone.utc),
-                            expires_date=datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+                            create_date=datetime.now(timezone.utc).replace(tzinfo=None),
+                            expires_date=(datetime.now(timezone.utc) + 
+                                        timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)).replace(tzinfo=None),
                             replaced_by_jti=None)
     return Token(
         access_token=new_access, 

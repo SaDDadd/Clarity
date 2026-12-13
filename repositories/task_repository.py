@@ -1,4 +1,4 @@
-from sqlalchemy import select, update, func, delete
+from sqlalchemy import select, update, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.task import TaskModel

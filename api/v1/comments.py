@@ -12,8 +12,8 @@ from fastapi_filter import FilterDepends
 router = APIRouter()
 
 
-@router.put('/projects/{project_id}/tasks/{task_id}/comments/{comment_id}', response_model=dict, tags=['Комментарии'],
-            summary='Обновление комментария задачи.')
+@router.put('/projects/{project_id}/tasks/{task_id}/comments/{comment_id}', response_model=dict, 
+            tags=['Комментарии'], summary='Обновление комментария задачи.')
 async def update_comment_endpoint(message: TaskCommentCreate, project_id: int, task_id: int,
                                   comment_id: int, current_user: UserModel = Depends(current_user),
                                   uow: UnitOfWork = Depends(get_uow)):
@@ -21,8 +21,8 @@ async def update_comment_endpoint(message: TaskCommentCreate, project_id: int, t
     return await update_comment(uow, project_id, task_id, comment_id, message.comment_text, current_user)
 
 
-@router.get('/projects/{project_id}/tasks/{task_id}/comments', response_model=Page[TaskCommentResponse], tags=['Комментарии'],
-            summary='Получить комментарии задачи')
+@router.get('/projects/{project_id}/tasks/{task_id}/comments', response_model=Page[TaskCommentResponse], 
+            tags=['Комментарии'], summary='Получить комментарии задачи')
 async def get_task_comments_endpoint(project_id: int, task_id: int,
                                      current_user: UserModel = Depends(current_user),
                                      comment_filter: CommentFilter = FilterDepends(CommentFilter),
@@ -32,8 +32,8 @@ async def get_task_comments_endpoint(project_id: int, task_id: int,
     return await get_task_comments(uow, project_id, task_id, current_user.user_id, comment_filter, params)
 
 
-@router.post('/projects/{project_id}/tasks/{task_id}/comments', response_model=TaskCommentResponse, tags=['Комментарии'],
-             summary='Написать комментарий к задаче.')
+@router.post('/projects/{project_id}/tasks/{task_id}/comments', response_model=TaskCommentResponse, 
+             tags=['Комментарии'], summary='Написать комментарий к задаче.')
 async def create_task_comment_endpoint(message: TaskCommentCreate, project_id: int, task_id: int,
                                        current_user: UserModel = Depends(current_user),
                                        uow: UnitOfWork = Depends(get_uow)):
@@ -41,8 +41,8 @@ async def create_task_comment_endpoint(message: TaskCommentCreate, project_id: i
     return await create_task_comment(uow, project_id, task_id, message.comment_text, current_user)
 
 
-@router.delete('/projects/{project_id}/tasks/{task_id}/comments/{comment_id}', response_model=dict, tags=['Комментарии'],
-               summary='Удалить комментарий к задаче.')
+@router.delete('/projects/{project_id}/tasks/{task_id}/comments/{comment_id}', response_model=dict, 
+               tags=['Комментарии'], summary='Удалить комментарий к задаче.')
 async def delete_task_comment_endpoint(project_id: int, task_id: int, comment_id: int,
                                       current_user: UserModel = Depends(current_user),
                                       uow: UnitOfWork = Depends(get_uow)):

@@ -5,7 +5,8 @@ from models.project import ProjectModel
 from models.task import TaskModel
 from models.project_invitations import ProjectInvitationModel 
 from models.task_comments import TaskCommentsModel
-from schemas.common import TaskStatus, TaskPriority, InvitationRole
+from models.audit_logs import AuditLogsModel
+from schemas.common import TaskStatus, TaskPriority, InvitationRole, Essense, AuditAction
 import datetime
 
 
@@ -51,3 +52,12 @@ class CommentFilter(Filter):
     created_date: datetime.datetime | None = None
     class Constants(Filter.Constants):
         model = TaskCommentsModel
+
+
+class AuditLogsFilter(Filter):
+    """Фильтрация работы с аудит-логами."""
+    action: AuditAction | None = None
+    essence: Essense | None = None
+    performer_name: str | None = None
+    class Constants(Filter.Constants):
+        model = AuditLogsModel
