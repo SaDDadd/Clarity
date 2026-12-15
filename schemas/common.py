@@ -38,3 +38,8 @@ class Essense(str, Enum):
     TASK = 'task'
     USER = 'user'
     COMMENT = 'comment'
+
+class FormatFile(str, Enum):
+    JPEG = '.jpg'
+    PNG = '.png'
+    WEBP = '.webp'

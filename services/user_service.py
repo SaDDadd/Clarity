@@ -136,3 +136,10 @@ async def delete_profile(uow: UnitOfWork, current_user_id: int) -> dict:
     await delete_cache(user_key(current_user_id))
     await delete_cache_by_pattern(user_all_pattern(current_user_id))
     return {'message': 'Профиль удален!'}
+
+
+async def upload_image(file:) -> str:
+    """Загрузка картинки профиля пользователя."""
+    return {
+        'filtename': filename,
+        'url': f'/image/{filename}'}

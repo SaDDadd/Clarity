@@ -6,7 +6,8 @@ from models.user import UserModel
 from schemas.user import (UpdateEmailRequest, UpdateUsernameRequest, UpdatePasswordRequest, 
                             UserResponse, UserSearchResponse)
 from services.user_service import (update_user_email, update_user_username, update_user_password, 
-                                   search_by_username, delete_profile, get_profile_info, get_user_by_id)
+                                   search_by_username, delete_profile, get_profile_info, get_user_by_id,
+                                   upload_image)
 from fastapi_pagination import Params, Page
 
 
@@ -35,6 +36,7 @@ async def update_email_endpoint(request: UpdateEmailRequest,
             summary='Получить информацию о пользователе')
 async def get_profile_endpoint(current_user: UserModel = Depends(current_user)):
     """Возвращает данные текущего пользователя."""
+    # Добавить возврат картинки пользователя
     return await get_profile_info(current_user)
 
 
@@ -49,6 +51,7 @@ async def search_users(search_user: str, params: Params = Depends(), uow: UnitOf
             tags=['Пользователи'], summary='Получить пользователя по ID')
 async def get_user_by_id_endpoint(user_id: int, uow: UnitOfWork = Depends(get_uow)):
     """Возвращает публичную карточку пользователя (id, username, email)."""
+    # Добавить возврат картинки пользователя
     return await get_user_by_id(uow, user_id)
 
 
@@ -66,3 +69,14 @@ async def delete_profile_endpoint(current_user: UserModel = Depends(current_user
                                   uow: UnitOfWork = Depends(get_uow)):
     """Удаление провиля пользователя."""
     return await delete_profile(uow, current_user.user_id)
+
+
+@router.post('/upload', response_model=, tags=[''], summary='')
+async def upload_profile_image_endpoint():
+    """Загрузка картинки профиля пользователя."""
+    return await upload_image()
+
+
+@router.put()
+async def update_profile_image_endpoint():
+    """Обновление картинки профиля пользователя."""
