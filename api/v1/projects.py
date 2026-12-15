@@ -119,4 +119,4 @@ async def leave_from_project_endpoint(project_id: int,
                                       user: UserModel = Depends(current_user),
                                       uow: UnitOfWork = Depends(get_uow)):
     """Выход из проекта."""
-    return await leave_from_project(uow, project_id, user.user_id)
+    return await leave_from_project(uow, project_id, user)
