@@ -301,7 +301,7 @@ document.addEventListener("keydown", event => {
         closeAllFloatingMenus();
     }
 
-    if (!activeDialog() && currentUser && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    if (!activeDialog() && currentUser && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
         event.preventDefault();
         elements.searchInput.focus();
     }
@@ -311,7 +311,7 @@ document.addEventListener("keydown", event => {
 // СЕКЦИЯ: Вспомогательные кнопки
 // ==========================================
 elements.helpButton.addEventListener("click", () => {
-    alert("Tasker: создавайте проекты и задачи, перетаскивайте карточки между колонками и используйте Ctrl+K для поиска.");
+    alert("Clarity: создавайте проекты и задачи, перетаскивайте карточки между колонками и используйте Ctrl+p для поиска.");
 });
 
 elements.notificationButton.addEventListener("click", async () => {
@@ -338,7 +338,7 @@ if (window.matchMedia) {
     });
 }
 
-window.addEventListener("tasker:unauthorized", () => {
+window.addEventListener("clarity:unauthorized", () => {
     clearAccountSession();
     showToast("Сессия истекла. Войдите снова.");
 });

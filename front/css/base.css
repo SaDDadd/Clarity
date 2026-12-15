@@ -26,6 +26,13 @@
     --danger-light: #fef2f2;
     --success: #22c55e;
     --warning: #f59e0b;
+    /* Общая палитра приоритетов для доски, списка и календаря. */
+    --priority-low-bg: #f4f4f5;
+    --priority-low-text: #52525b;
+    --priority-medium-bg: #fffbeb;
+    --priority-medium-text: #92400e;
+    --priority-high-bg: #fef2f2;
+    --priority-high-text: #b91c1c;
     --sidebar-width: 250px;
 }
 

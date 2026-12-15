@@ -60,12 +60,95 @@ function formatAuditDate(value) {
     return Number.isNaN(date.getTime()) ? raw : date.toLocaleString("ru-RU");
 }
 
-// Перевод ролей и статусов; остальные значения сохраняются как получены.
+// Перевод ролей и статусов;
 function formatAuditValue(log, value) {
-    if (value == null) return "—";
+    if (value == null || value === "") return "—";
     if (log.essence === "user" && log.action === "changes" && Object.hasOwn(ROLE, value)) return ROLE[value];
     if (log.essence === "task" && Object.hasOwn(statusFromBackend, value)) return STATUS[statusFromBackend[value]];
     return String(value);
+}
+
+const AUDIT_TASK_FIELDS = {
+    title: "Название",
+    task_description: "Описание",
+    task_status: "Статус",
+    task_priority: "Приоритет",
+    assigned_to: "Исполнитель",
+    deadline: "Дедлайн"
+};
+
+// Разбор JSON
+function readAuditTaskFields(value) {
+    if (value == null) return null;
+    try {
+        const data = typeof value === "string" ? JSON.parse(value) : value;
+        return data && typeof data === "object" && !Array.isArray(data) ? data : null;
+    } catch { return null; }
+}
+
+// Отображение значения
+function formatAuditTaskField(log, field, value, isNew) {
+    if (field === "assigned_to") {
+        if (value == null || value === "") return "Не назначен";
+        if (isNew && log.assignee_name) return `@${log.assignee_name}`;
+        const name = getNicknameById(value);
+        return name.startsWith("Пользователь #") ? name : `@${name}`;
+    }
+    if (field === "deadline") return value ? formatDate(value) : "Без срока";
+    if (value == null || value === "") return "—";
+    if (field === "task_status" && Object.hasOwn(statusFromBackend, value)) return STATUS[statusFromBackend[value]];
+    if (field === "task_priority" && Object.hasOwn(PRIORITY, value)) return PRIORITY[value];
+    return String(value);
+}
+
+// Добавление читаемой строки истории без HTML-разметки из пользовательских данных.
+function appendAuditValue(row, text) {
+    const line = document.createElement("p");
+    line.className = "audit-value";
+    line.textContent = text;
+    row.appendChild(line);
+}
+
+// Работа со старыми записями
+function isAuditObjectReference(value) {
+    if (typeof value !== "string") return false;
+    let decoded = value;
+    try { decoded = JSON.parse(value); } catch { /* Обычная строка. */ }
+    return typeof decoded === "string" && /^<[\w.]+ object at 0x[0-9a-f]+>$/i.test(decoded.trim());
+}
+
+function renderAuditTaskChanges(row, log) {
+    if (log.essence !== "task" || log.action !== "changes") return false;
+    const oldFields = readAuditTaskFields(log.old_value);
+    const newFields = readAuditTaskFields(log.new_value);
+    if (!newFields) {
+        if (oldFields) {
+            for (const [field, label] of Object.entries(AUDIT_TASK_FIELDS)) {
+                if (Object.hasOwn(oldFields, field)) appendAuditValue(row, `${label} (было): ${formatAuditTaskField(log, field, oldFields[field], false)}`);
+            }
+            appendAuditValue(row, "Новые значения недоступны или имеют неизвестный формат.");
+            return true;
+        }
+        if (!isAuditObjectReference(log.old_value) && !isAuditObjectReference(log.new_value)) return false;
+        appendAuditValue(row, "Предыдущие значения не сохранены.");
+        if (isAuditObjectReference(log.new_value)) appendAuditValue(row, "Новые значения не сохранены.");
+        else if (log.new_value != null) appendAuditValue(row, `Стало: ${formatAuditValue(log, log.new_value)}`);
+        return true;
+    }
+    let count = 0;
+    if (!oldFields) appendAuditValue(row, "Предыдущие значения не сохранены.");
+    for (const [field, label] of Object.entries(AUDIT_TASK_FIELDS)) {
+        if (!Object.hasOwn(newFields, field)) continue;
+        const hasOld = oldFields && Object.hasOwn(oldFields, field);
+        if (hasOld && oldFields[field] === newFields[field]) continue;
+        const next = formatAuditTaskField(log, field, newFields[field], true);
+        const previous = hasOld ? formatAuditTaskField(log, field, oldFields[field], false) : null;
+        if (hasOld) appendAuditValue(row, `${label}: ${previous} → ${next}`);
+        else appendAuditValue(row, `${label} (стало): ${next}`);
+        count++;
+    }
+    if (!count) appendAuditValue(row, oldFields ? "Нет изменений в отображаемых полях." : "Нет доступных значений полей.");
+    return true;
 }
 
 // Отрисовка записи безопасными текстовыми узлами, без вставки HTML из API.
@@ -79,12 +162,9 @@ function renderAuditEntry(log) {
     const action = document.createElement("p");
     action.textContent = auditActionText(log) + (log.assignee_name ? ` · @${log.assignee_name}` : "");
     row.append(author, date, action);
-    if (log.old_value != null || log.new_value != null) {
+    if (!renderAuditTaskChanges(row, log) && (log.old_value != null || log.new_value != null)) {
         for (const [label, value] of [["Было", log.old_value], ["Стало", log.new_value]]) {
-            const line = document.createElement("p");
-            line.className = "audit-value";
-            line.textContent = `${label}: ${formatAuditValue(log, value)}`;
-            row.appendChild(line);
+            appendAuditValue(row, `${label}: ${formatAuditValue(log, value)}`);
         }
     }
     return row;

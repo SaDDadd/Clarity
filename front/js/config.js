@@ -2,10 +2,10 @@
 
 // Ключи для хранения данных в localStorage
 const STORAGE = {
-    settings: "tasker_settings",
-    currentProject: "tasker_current_project",
-    currentPage: "tasker_current_page",
-    currentView: "tasker_current_view"
+    settings: "clarity_settings",
+    currentProject: "clarity_current_project",
+    currentPage: "clarity_current_page",
+    currentView: "clarity_current_view"
 };
 
 // Статусы задач для отображения в интерфейсе

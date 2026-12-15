@@ -271,19 +271,22 @@
     font-weight: 600;
 }
 
-.priority.high {
-    background: #fef2f2;
-    color: #dc2626;
+.priority.high,
+.calendar-task.high {
+    background: var(--priority-high-bg);
+    color: var(--priority-high-text);
 }
 
-.priority.medium {
-    background: #fffbeb;
-    color: #d97706;
+.priority.medium,
+.calendar-task.medium {
+    background: var(--priority-medium-bg);
+    color: var(--priority-medium-text);
 }
 
-.priority.low {
-    background: #f4f4f5;
-    color: #71717a;
+.priority.low,
+.calendar-task.low {
+    background: var(--priority-low-bg);
+    color: var(--priority-low-text);
 }
 
 .more {

@@ -1,6 +1,17 @@
 // HTTP-клиент для FastAPI (Access Token и HttpOnly Refresh Cookie)
-const API_BASE = String(window.TASKER_API_BASE || `${window.location.protocol}//${window.location.hostname}:8000/api/v1`).replace(/\/+$/, "");
-const TOKEN_KEY = "tasker_access_token";
+const API_BASE = String(window.CLARITY_API_BASE || window.TASKER_API_BASE || `${window.location.protocol}//${window.location.hostname}:8000/api/v1`).replace(/\/+$/, "");
+const TOKEN_KEY = "clarity_access_token";
+
+function migrateClarityStorage() {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    for (const oldKey of keys) {
+        if (!oldKey || !/^tasker_(?:access_token|(?:settings|current_project|current_page|current_view)(?:::\d+)?)$/.test(oldKey)) continue;
+        const newKey = oldKey.replace(/^tasker_/, "clarity_");
+        if (localStorage.getItem(newKey) === null) localStorage.setItem(newKey, localStorage.getItem(oldKey));
+        localStorage.removeItem(oldKey);
+    }
+}
+migrateClarityStorage();
 let sessionGeneration = 0;
 const pendingRequests = new Set();
 // Отмена запросов при смене аккаунта
@@ -105,7 +116,7 @@ async function api(method, path, body = undefined) {
             if (!getToken() || getToken() === token) await refreshAccessToken();
         } catch (failure) {
             if (!loggingOut && generation === sessionGeneration && failure.status === 401) {
-                window.dispatchEvent(new Event("tasker:unauthorized"));
+                window.dispatchEvent(new Event("clarity:unauthorized"));
             }
             throw failure;
         }
@@ -115,7 +126,7 @@ async function api(method, path, body = undefined) {
             return await requestApi(method, path, body);
         } catch (failure) {
             if (!loggingOut && generation === sessionGeneration && failure.status === 401) {
-                window.dispatchEvent(new Event("tasker:unauthorized"));
+                window.dispatchEvent(new Event("clarity:unauthorized"));
             }
             throw failure;
         }
@@ -126,7 +137,7 @@ async function api(method, path, body = undefined) {
 async function apiAll(path) {
     const generation = sessionGeneration;
     const items = [];
-    const url = new URL(path, "http://tasker.local");
+    const url = new URL(path, "http://clarity.local");
     url.searchParams.set("size", "100");
     for (let page = 1; ; page++) {
         url.searchParams.set("page", String(page));
