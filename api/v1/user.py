@@ -71,12 +71,9 @@ async def delete_profile_endpoint(current_user: UserModel = Depends(current_user
     return await delete_profile(uow, current_user.user_id)
 
 
-@router.post('/upload', response_model=, tags=[''], summary='')
-async def upload_profile_image_endpoint():
+@router.post('/upload/image', response_model=, tags=['Изменения профиля'], summary='Загрузка картинки профиля')
+async def upload_profile_image_endpoint(current_user: UserModel = Depends(current_user), 
+                                        uow: UnitOfWork = Depends(get_uow)):
     """Загрузка картинки профиля пользователя."""
-    return await upload_image()
-
-
-@router.put()
-async def update_profile_image_endpoint():
-    """Обновление картинки профиля пользователя."""
+    # Дроделать
+    return await upload_image(uow, current_user)
