@@ -33,8 +33,7 @@ async def get_project_invitations(uow: UnitOfWork, project_id: int, current_user
                                                                       invitation_filter, params)
 
 
-async def response_to_invitation(uow: UnitOfWork, invitation_id: int, action: InvitationAction, 
-                                 current_user: UserModel) -> dict:
+async def response_to_invitation(uow: UnitOfWork, invitation_id: int, current_user: UserModel, action: InvitationAction) -> dict:
     """Обрабатывает ответ на приглашение."""
     invitation = await uow.invitation.get_invitation_by_id(invitation_id)
     if not invitation:

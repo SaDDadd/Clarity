@@ -30,9 +30,10 @@ async def user_invitations_endpoint(current_user: UserModel = Depends(current_us
 async def project_invitations_endpoint(project_id: int,
                                        invitation_filter: InvitationFilter = FilterDepends(InvitationFilter),
                                        params: Params = Depends(),
+                                       current_user: UserModel = Depends(current_user),
                                        uow: UnitOfWork = Depends(get_uow)):
     """Возвращает все приглашения для указанного проекта (доступно только администратору)."""
-    return await get_project_invitations(uow, project_id, invitation_filter, params)
+    return await get_project_invitations(uow, project_id, current_user, invitation_filter, params)
 
 
 @router.patch('/invitations/{invitation_id}', response_model=dict, tags=['Приглашение в проект'],
@@ -42,8 +43,7 @@ async def response_to_invitation_endpoint(invitation_id: int,
                                           current_user: UserModel = Depends(current_user),
                                           uow: UnitOfWork = Depends(get_uow)):
     """Принимает или отклоняет приглашение."""
-    return await response_to_invitation(uow, invitation_id, invitation_date.action,
-                                        current_user)
+    return await response_to_invitation(uow, invitation_id, current_user, invitation_date.action)
 
 
 @router.post('/projects/{project_id}/invitations', response_model=dict, tags=['Приглашение в проект'],
