@@ -80,6 +80,7 @@ async def logout(response: Response, request: Request, payload: dict = Depends(r
         try:
             payload = decode_token(token)
             if jti := payload.get('jti'):
+                """Отмечаем отозванным."""
                 await uow.token.revoke(jti)
         except AuthenticationException:
             pass
