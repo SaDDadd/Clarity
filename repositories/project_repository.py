@@ -5,6 +5,7 @@ from models.project import ProjectModel
 from models.user import UserModel
 from models.project_members import ProjectMemberModel
 from models.task import TaskModel
+from models.performers import Performers
 from schemas.project import ProjectMembers
 from core.filters import ProjectFilter, UserFilter
 from fastapi_pagination import Page, Params
@@ -137,25 +138,24 @@ class ProjectRepository:
 
 
     async def unassign_user_tasks_in_project(self, project_id: int, user_id: int) -> int:
-        """Снимает assigned_to у всех задач пользователя проекта."""
+        """Снимает пользователя из исполнителей у всех задач проекта."""
         result = await self.session.execute(
-            update(TaskModel)
+            delete(Performers)
             .where(
-                TaskModel.project_id == project_id,
-                TaskModel.assigned_to == user_id
+                Performers.project_id == project_id,
+                Performers.user_id == user_id
             )
-            .values(assigned_to=None)
         )
         await self.session.flush()
         return result.rowcount
 
 
     async def unassign_all_tasks_from_user(self, user_id: int) -> int:
-        """Снимает assigned_to по всем проектам (перед удалением профиля)."""
+        """Снимает пользователя из исполнителей всех задач (перед удалением профиля)."""
         result = await self.session.execute(
-            update(TaskModel)
+            delete(Performers)
             .where(
-                TaskModel.assigned_to == user_id
+                Performers.user_id == user_id
             )
             .values(assigned_to=None)
         )
@@ -266,10 +266,12 @@ class ProjectRepository:
                 )
         if filter:
             query = filter.filter(query)
-        return await apaginate(self.session, query, params=params, transformer=lambda rows: [ProjectMembers(user_id=row[0].user_id,
-                                                                                            username=row[0].username,
-                                                                                            email=row[0].email,
-                                                                                            role_project=row[1]) for row in rows])
+        return await apaginate(self.session, query, 
+                               params=params, 
+                               transformer=lambda rows: [ProjectMembers(user_id=row[0].user_id,
+                                                                        username=row[0].username,
+                                                                        email=row[0].email,
+                                                                        role_project=row[1]) for row in rows])
 
 
     async def create_project_with_admin(self, name: str, description: str | None, admin_id: int) -> ProjectModel:

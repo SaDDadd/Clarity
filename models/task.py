@@ -13,6 +13,5 @@ class TaskModel(Base):
                                      nullable=False, server_default='pending')
     task_priority: Mapped[str] = mapped_column(Enum('low', 'medium', 'high'), nullable=False, server_default='low')
     project_id: Mapped[int] = mapped_column(ForeignKey('projects.project_id', ondelete='CASCADE'), nullable=False)
-    assigned_to: Mapped[int | None] = mapped_column(ForeignKey('users.user_id', ondelete='SET NULL'), nullable=True)
     deadline: Mapped[datetime.date | None] = mapped_column(nullable=True)
     created_date: Mapped[datetime.datetime] = mapped_column(nullable=False, server_default=func.now())

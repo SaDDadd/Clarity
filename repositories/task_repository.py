@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.task import TaskModel
 from models.task_favorites import TaskFavoritesModel
 from models.project_members import ProjectMemberModel
+from models.performers import Performers
 from schemas.task import TaskCreate, TaskResponse
 from core.filters import TaskFilter
 from fastapi_pagination import Page, Params
@@ -16,34 +17,39 @@ class TaskRepository:
         self.session = session
 
 
-    async def assign_task(self, user_id: int, task_id: int) -> bool:
-        """Назначить задачу пользователю."""
+    async def assign_task(self, user_ids: list[int], project_id: int, task_id: int) -> bool:
+        """Назначить задачу пользователям."""
         task = await self.get_task_by_id(task_id)
-        if task:
-            await self.session.execute(
-                update(TaskModel)
-                .values(assigned_to=user_id)
-                .where(
-                    TaskModel.task_id == task_id
-                )
-            )
+        if task is None:
+            return False
+        await self.session.execute(delete(Performers).where(Performers.task_id == task_id))
+        if user_ids:
+            self.session.add_all([Performers(project_id=project_id, 
+                                            task_id=task_id, 
+                                            user_id=user_id) for user_id in set(user_ids)])
             await self.session.flush()
             return True
-        return False
 
 
     async def update_task_by_id(self, project_id: int, task_id: int, data: dict) -> bool:
         """Обновить задачу по ID."""
-        result = await self.session.execute(
-            update(TaskModel)
-            .values(data)
-            .where(
-                TaskModel.project_id == project_id,
-                TaskModel.task_id == task_id
+        assign_to = data.pop('assigned_to', None)
+        changed = False
+        if data:
+            result = await self.session.execute(
+                update(TaskModel)
+                .values(data)
+                .where(
+                    TaskModel.project_id == project_id,
+                    TaskModel.task_id == task_id
+                )
             )
-        )
-        await self.session.flush()
-        return result.rowcount > 0 
+            await self.session.flush()
+            return result.rowcount > 0 
+        if assign_to is not None:
+            await self.assign_task(assign_to, project_id, task_id)
+            changed = True
+        return changed
 
 
     async def update_task_status(self, project_id: int, task_id: int, task_status: str) -> bool:
@@ -64,8 +70,9 @@ class TaskRepository:
     async def get_tasks_by_user(self, assigned_to: int, filter: TaskFilter | None = None, 
                                 params: Params | None = None) -> Page[TaskModel]:
         """Получить все задачи пользователя."""
-        query = select(TaskModel).where(
-                TaskModel.assigned_to == assigned_to
+        query = select(TaskModel).join(Performers, 
+                                       Performers.task_id == TaskModel.task_id).where(
+                Performers.user_id == assigned_to
             ).order_by(
                 TaskModel.task_id
             )
@@ -193,11 +200,16 @@ class TaskRepository:
             task_status=task.task_status.value,
             task_priority=task.task_priority.value,
             project_id=project_id,
-            assigned_to=task.assigned_to,
             deadline=task.deadline
         )
         self.session.add(result)
         await self.session.flush()
+        if task.assigned_to:
+            self.session.add_all([Performers(project_id=project_id, 
+                                 task_id=result.task_id,
+                                 user_id=user_id) for user_id in set(task.assigned_to)
+                                 ])
+            await self.session.flush()
         return result
 
 
@@ -225,3 +237,18 @@ class TaskRepository:
             return False
         else:
             return True
+
+
+    async def get_performer_ids(self, task_ids: list[int]) -> dict[int, list[int]]:
+        """Получаем id всех исполнителей."""
+        if not task_ids:
+            return {}
+        result = await self.session.execute(
+            select(Performers.task_id, Performers.user_id)
+            .where(Performers.task_id.in_(task_ids))
+            .order_by(Performers.task_id, Performers.user_id)
+        )
+        mapping: dict[int, list[int]] = {}
+        for task_id, user_id in result.all():
+            mapping.setdefault(task_id, []).append(user_id)
+        return mapping

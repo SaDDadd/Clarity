@@ -18,6 +18,7 @@ from models.task_comments import TaskCommentsModel
 from models.task_favorites import TaskFavoritesModel
 from models.refresh_token import RefreshTokenModel
 from models.audit_logs import AuditLogsModel
+from models.performers import Performers
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

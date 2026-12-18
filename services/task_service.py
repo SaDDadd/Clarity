@@ -14,13 +14,15 @@ import json
 
 
 async def _serialize_tasks(uow: UnitOfWork, user_id: int, tasks) -> list[dict]:
-    """Сериализует задачи с флагом is_favorite."""
+    """Сериализует задачи с флагом is_favorite и списком исполнителей."""
     task_ids = [t.task_id for t in tasks]
     fav_ids = await uow.task.get_favorite_task_ids(user_id, task_ids)
+    performer_map = await uow.task.get_performer_ids(task_ids)
     items: list[dict] = []
     for t in tasks:
         item = TaskResponse.model_validate(t).model_dump(mode='json')
         item['is_favorite'] = t.task_id in fav_ids
+        item['assigned_to'] = performer_map.get(t.task_id, [])
         items.append(item)
     return items
 
@@ -41,29 +43,35 @@ async def update_task(uow: UnitOfWork, project_id: int, task_id: int, current_us
         raise NotFoundException('Задачи нет в проекте!')
     if not await uow.project.is_user_in_project(project_id, current_user.user_id):
         raise PermissionDeniedException('Текущего пользователя нет в проекте!')
-    if 'assigned_to' in update_data and update_data['assigned_to'] is not None:
-        if not await uow.user.check_user_exists(update_data['assigned_to']):
-            raise NotFoundException('Такого пользователя не существует!')
+    if update_data.get('assigned_to') is not None:
+        for uid in set(update_data['assigned_to']):
+            if not await uow.user.check_user_exists(uid):
+                raise NotFoundException('Такого пользователя не существует!')
     old_task = await uow.task.get_task_by_id(task_id)
-    old_assignee = old_task.assigned_to if old_task else None
-    new_assignee = update_data.get('assigned_to', old_assignee)
+    old_performers = set((await uow.task.get_performer_ids([task_id])).get(task_id, []))
+    new_performers = (
+        set(update_data['assigned_to'])
+        if 'assigned_to' in update_data and update_data['assigned_to'] is not None
+        else old_performers
+    )
     old_data = TaskResponse.model_validate(old_task).model_dump(mode='json')
+    old_data['assigned_to'] = sorted(old_performers)
     old_value = json.dumps(old_data, ensure_ascii=False)
+    audit_new_value = json.dumps(update_data, default=str)
     await uow.task.update_task_by_id(project_id, task_id, update_data)
-    await uow.audit.add_log( project_id=project_id, 
-                                action=AuditAction.CHANGES, 
-                                performer_name=current_user.username,
-                                essence=Essense.TASK, 
-                                assignee_id=new_assignee,
-                                old_value=old_value,
-                                new_value=json.dumps(update_data, default=str))
+    await uow.audit.add_log(
+        project_id=project_id,
+        action=AuditAction.CHANGES,
+        performer_name=current_user.username,
+        essence=Essense.TASK,
+        assignee_id=next(iter(new_performers), None),
+        old_value=old_value,
+        new_value=audit_new_value
+    )
     await delete_cache(task_key(project_id, task_id))
     await delete_cache(project_tasks_key(project_id))
-    await delete_cache_by_pattern(user_tasks_pattern(current_user.user_id))
-    if new_assignee is not None and new_assignee != current_user.user_id:
-        await delete_cache_by_pattern(user_tasks_pattern(new_assignee))
-    if old_assignee is not None and old_assignee != new_assignee and old_assignee != current_user.user_id:
-        await delete_cache_by_pattern(user_tasks_pattern(old_assignee))
+    for uid in old_performers | new_performers | {current_user.user_id}:
+        await delete_cache_by_pattern(user_tasks_pattern(uid))
     return {'message': 'Задача обновилась!'}
 
 
@@ -116,7 +124,7 @@ async def get_favorite_tasks(uow: UnitOfWork, current_user_id: int,
     )
 
 
-async def get_task_info(uow: UnitOfWork, project_id: int, current_user_id: int, 
+async def get_task_info(uow: UnitOfWork, project_id: int, current_user_id: int,
                         task_id: int) -> dict:
     """Возвращает информацию о задаче."""
     if await uow.project.get_project_by_id(project_id) is None:
@@ -134,6 +142,7 @@ async def get_task_info(uow: UnitOfWork, project_id: int, current_user_id: int,
         if task is None:
             raise NotFoundException('Задачи нет в проекте!')
         data = TaskResponse.model_validate(task).model_dump(mode='json')
+        data['assigned_to'] = sorted((await uow.task.get_performer_ids([task_id])).get(task_id, []))
         data['is_favorite'] = False
         await set_cache(key, data, TTL_TASK)
     data['is_favorite'] = await uow.task.is_favorite(current_user_id, project_id, task_id)
@@ -178,41 +187,51 @@ async def change_status(uow: UnitOfWork, project_id: int, task_id: int, current_
     if not await uow.task.is_task_in_project(project_id, task_id):
         raise NotFoundException('Задачи нет в проекте!')
     task = await uow.task.get_task_by_id(task_id)
-    assignee = task.assigned_to if task else None
+    performers = set((await uow.task.get_performer_ids([task_id])).get(task_id, []))
     old_value = task.task_status
     changed = await uow.task.update_task_status(project_id, task_id, task_status.value)
     if not changed:
         return {'message': 'Статус уже установлен!'}
-    await uow.audit.add_log( project_id=project_id, 
-                            action=AuditAction.CHANGES, 
-                            performer_name=current_user.username,
-                            essence=Essense.TASK, 
-                            old_value=old_value,
-                            new_value=task_status.value)
-    if assignee is not None and assignee != current_user.user_id:
-        await delete_cache_by_pattern(user_tasks_pattern(assignee))
+    await uow.audit.add_log(
+        project_id=project_id,
+        action=AuditAction.CHANGES,
+        performer_name=current_user.username,
+        essence=Essense.TASK,
+        old_value=old_value,
+        new_value=task_status.value
+    )
     await delete_cache(task_key(project_id, task_id))
     await delete_cache(project_tasks_key(project_id))
-    await delete_cache_by_pattern(user_tasks_pattern(current_user.user_id))
+    for uid in performers | {current_user.user_id}:
+        await delete_cache_by_pattern(user_tasks_pattern(uid))
     return {'message': 'Статус обновлен!'}
 
 
-async def create_task(uow: UnitOfWork, project_id: int, current_user: UserModel, task: TaskCreate) -> dict:
+async def create_task(uow: UnitOfWork, project_id: int, current_user: UserModel, 
+                      task: TaskCreate) -> dict:
     """Создаёт задачу."""
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Данного проекта не существует! ')
     if not await uow.project.is_user_in_project(project_id, current_user.user_id):
         raise PermissionDeniedException('Текущего пользователя нет в проекте!')
+    if task.assigned_to:
+        for uid in set(task.assigned_to):
+            if not await uow.user.check_user_exists(uid):
+                raise NotFoundException('Такого пользователя не существует!')
     result = await uow.task.create_task(project_id, task)
-    await uow.audit.add_log(project_id=project_id, 
-                            action=AuditAction.CREATE, 
-                            performer_name=current_user.username,
-                            essence=Essense.TASK)
+    await uow.audit.add_log(
+        project_id=project_id,
+        action=AuditAction.CREATE,
+        performer_name=current_user.username,
+        essence=Essense.TASK
+    )
     await uow.session.refresh(result)
     await delete_cache(project_tasks_key(project_id))
-    if task.assigned_to is not None:
-        await delete_cache_by_pattern(user_tasks_pattern(task.assigned_to))
-    return result
+    for uid in set(task.assigned_to or []):
+        await delete_cache_by_pattern(user_tasks_pattern(uid))
+    data = TaskResponse.model_validate(result).model_dump(mode='json')
+    data['assigned_to'] = sorted(set(task.assigned_to or []))
+    return data
 
 
 async def delete_task(uow: UnitOfWork, project_id: int, task_id: int, current_user: UserModel) -> dict:
