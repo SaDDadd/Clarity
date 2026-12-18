@@ -21,12 +21,14 @@ async def get_user_invitations(uow: UnitOfWork, current_user_id: int,
                                                                     invitation_filter, params)
     
 
-async def get_project_invitations(uow: UnitOfWork, project_id: int,
+async def get_project_invitations(uow: UnitOfWork, project_id: int, current_user: UserModel,
                                   invitation_filter: InvitationFilter | None = None, 
                                   params: Params | None = None) -> Page[InvitationResponse]:
     """Возвращает приглашения проекта с учётом прав доступа."""
     if not await uow.project.get_project_by_id(project_id):
         raise NotFoundException('Проект не найден!')
+    if not await uow.project.is_user_admin_or_curator(project_id, current_user.user_id):
+        raise PermissionDeniedException('Только админ и куратор могут получить список приглашений!')
     return await uow.invitation.get_invitation_for_project_pagination(project_id, 
                                                                       invitation_filter, params)
 
@@ -67,6 +69,8 @@ async def send_invitation(uow: UnitOfWork, project_id: int, user_id: int,
     project = await uow.project.get_project_by_id(project_id)
     if not project:
         raise NotFoundException('Проект не найден!')
+    if not await uow.project.is_user_admin_or_curator(project_id, current_user.user_id):
+        raise PermissionDeniedException('Только админ и куратор могут отправлять приглашений!')
     if not await uow.user.get_by_id(user_id):
         raise NotFoundException('Пользователь не найден!')
     if await uow.project.is_user_in_project(project_id, user_id):
@@ -93,6 +97,8 @@ async def delete_invitation(uow: UnitOfWork, invitation_id: int,
     invitation = await uow.invitation.get_invitation_by_id(invitation_id)
     if not invitation:
         raise NotFoundException('Приглашение не найдено!')
+    if invitation.inviter_id == current_user.user_id:
+        raise PermissionDeniedException('Нельзя удалить приглашения себя!')
     if invitation.status_invited != 'pending':
         raise InvitationAlreadyProcessedException('Приглашение уже обработано!')
     await uow.invitation.delete_invitation(invitation_id)

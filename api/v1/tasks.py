@@ -57,8 +57,9 @@ async def get_favorite_tasks_endpoint(current_user: UserModel = Depends(current_
 
 @router.patch('/projects/{project_id}/tasks/{task_id}/favorite', response_model=dict,
               tags=['Задачи'], summary='Добавить/убрать задачу из избранного.')
-async def toggle_favorite_endpoint(project_id: int, task_id: int, current_user: UserModel = Depends(current_user),
-                                    uow: UnitOfWork = Depends(get_uow)):
+async def toggle_favorite_endpoint(project_id: int, task_id: int, 
+                                   current_user: UserModel = Depends(current_user),
+                                   uow: UnitOfWork = Depends(get_uow)):
     """Добавить в избранное/убрать из избранного."""
     return await toggle_favorite(uow, project_id, task_id, current_user.user_id)
 

@@ -52,7 +52,7 @@ async def get_user_by_id_endpoint(user_id: int, uow: UnitOfWork = Depends(get_uo
     return await get_user_by_id(uow, user_id)
 
 
-@router.patch('/profile/password', response_model=dict, tags=['Изменения профиля'],
+@router.put('/profile/password', response_model=dict, tags=['Изменения профиля'],
               summary='Обновить пароль пользователя')
 async def update_password_endpoint(request: UpdatePasswordRequest,
                                    current_user: UserModel = Depends(current_user),

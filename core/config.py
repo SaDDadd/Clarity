@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     @property
     def DATABASE_URL(self) -> str:
         """Формирует URL подключения к базе данных."""
-        return f"mysql+{self.DB_DRIVER}://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        return f"mysql+{self.DB_DRIVER}://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}?charset=utf8mb4"
 
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = 'HS256'

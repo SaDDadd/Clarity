@@ -17,11 +17,13 @@ from models.user import UserModel
 
 
 async def update_project(uow: UnitOfWork, project_id: int, project_data: ProjectUpdate, 
-                         current_user: str) -> dict:
+                         current_user: UserModel) -> dict:
     """Обновление проекта."""
     project = await uow.project.get_project_by_id(project_id)
     if not project:
         raise NotFoundException('Проект не найден!')
+    if not await uow.project.is_user_admin_or_curator(project_id, current_user.user_id):
+        raise PermissionDeniedException('Только администратор или куратор могут изменять проект!')
     update_data = project_data.model_dump(exclude_unset=True)
     changes: dict = {}
     if 'project_name' in update_data and update_data['project_name'] != project.project_name:
@@ -37,7 +39,7 @@ async def update_project(uow: UnitOfWork, project_id: int, project_data: Project
     if 'project_name' in changes:
         await uow.audit.add_log( project_id=project_id, 
                                 action=AuditAction.CHANGES, 
-                                performer_name=current_user,
+                                performer_name=current_user.username,
                                 essence=Essense.PROJECT,
                                 old_value=project.project_name,
                                 new_value=changes['project_name'])
@@ -45,7 +47,7 @@ async def update_project(uow: UnitOfWork, project_id: int, project_data: Project
     if 'project_description' in changes:
         await uow.audit.add_log(project_id=project_id, 
                                 action=AuditAction.CHANGES, 
-                                performer_name=current_user,
+                                performer_name=current_user.username,
                                 essence=Essense.PROJECT,
                                 old_value=project.project_description,
                                 new_value=changes['project_description'])
@@ -190,11 +192,13 @@ async def create_project(uow: UnitOfWork, project_data: ProjectCreate, admin: Us
     }
 
 
-async def add_user(uow: UnitOfWork, project_id: int, user_id_to_add: int, current_user: str) -> dict:
+async def add_user(uow: UnitOfWork, project_id: int, user_id_to_add: int, current_user: UserModel) -> dict:
     """Добавить пользователя в проект."""
     project = await uow.project.get_project_by_id(project_id)
     if not project:
         raise NotFoundException('Проект не найден!')
+    if not await uow.project.is_user_admin_or_curator(project_id, current_user.user_id):
+        raise PermissionDeniedException('Только админ и куратор могут добавлять участников!')
     if await uow.invitation.get_pending_invitation(project_id, user_id_to_add):
         """Проверяем наличие активного приглашения."""
         pending = await uow.invitation.get_invitation_for_project(project_id)
@@ -206,7 +210,7 @@ async def add_user(uow: UnitOfWork, project_id: int, user_id_to_add: int, curren
     await uow.project.add_user(project_id, user_id_to_add)
     await uow.audit.add_log(project_id=project_id, 
                                 action=AuditAction.ADD, 
-                                performer_name=current_user,
+                                performer_name=current_user.username,
                                 assignee_id=user_id_to_add,
                                 essence=Essense.USER)
     await delete_cache(project_key(project_id))
@@ -215,11 +219,13 @@ async def add_user(uow: UnitOfWork, project_id: int, user_id_to_add: int, curren
     return {'message': 'Пользователь добавлен в проект!'}
 
 
-async def delete_project(uow: UnitOfWork, project_id: int) -> dict:
+async def delete_project(uow: UnitOfWork, project_id: int, current_user: UserModel) -> dict:
     """Удаление проекта."""
     project = await uow.project.get_project_by_id(project_id)
     if not project:
         raise NotFoundException('Проект не найден!')
+    if not await uow.project.is_user_admin(project_id, current_user.user_id):
+        raise PermissionDeniedException('Только администратор может удалить проект!')
     project_info = await uow.project.get_project_all_info(project_id)
     member_ids = [i.user_id for i in project_info['members']]
     pending_invitations = await uow.invitation.get_invitation_for_project(project_id)
@@ -238,7 +244,7 @@ async def delete_project(uow: UnitOfWork, project_id: int) -> dict:
 
 
 async def delete_project_user(uow: UnitOfWork, project_id: int, user_id_to_del: int, 
-                              current_user: str) -> dict:
+                              current_user: UserModel) -> dict:
     """Удаляет участника из проекта."""
     if await uow.project.get_project_by_id(project_id) is None:
         raise NotFoundException('Проект не найден!')
@@ -246,6 +252,8 @@ async def delete_project_user(uow: UnitOfWork, project_id: int, user_id_to_del: 
         raise NotFoundException('Нельзя удалить пользователя: его не существует!')
     if not await uow.project.is_user_in_project(project_id, user_id_to_del):
         raise ConflictException('Пользователь не состоит в проекте!')
+    if not await uow.project.is_user_admin_or_curator(project_id, current_user.user_id):
+        raise PermissionDeniedException('Только админ и куратор могут удалить пользователя!')
     await uow.project.unassign_user_tasks_in_project(project_id, user_id_to_del)
     await uow.audit.add_log(project_id=project_id, 
                             action=AuditAction.DELETE, 

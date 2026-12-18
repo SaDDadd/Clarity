@@ -225,15 +225,3 @@ class TaskRepository:
             return False
         else:
             return True
-
-
-    async def is_user_task_performer(self, task_id: int, user_id: int) -> bool:
-        """Проверка является ли пользователь исполнителем задачи."""
-        result = await self.session.execute(
-            select(TaskModel.assigned_to)
-            .where(
-                TaskModel.task_id == task_id
-            )
-        )
-        assigned_to = result.scalar_one_or_none()
-        return assigned_to == user_id

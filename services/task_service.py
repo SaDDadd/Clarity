@@ -223,6 +223,8 @@ async def delete_task(uow: UnitOfWork, project_id: int, task_id: int, current_us
         raise PermissionDeniedException('Текущего пользователя нет в проекте!')
     if not await uow.task.is_task_in_project(project_id, task_id):
         raise NotFoundException('Задачи нет в проекте!')
+    if not await uow.project.is_user_admin_or_curator(project_id, current_user.user_id):
+        raise PermissionDeniedException('Только админ и куратор могут удалить задачу!')
     await uow.task.delete_task(task_id)
     await uow.audit.add_log( project_id=project_id, 
                             action=AuditAction.DELETE, 

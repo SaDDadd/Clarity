@@ -23,20 +23,6 @@ class CommentRepository():
         return result.rowcount > 0
 
 
-    async def get_comment_author(self, project_id: int, task_id: int, comment_id: int) -> int | None:
-        """Получить автора комментария у задачи."""
-        result = await self.session.execute(
-            select(TaskCommentsModel.author_id)
-            .where(
-                TaskCommentsModel.project_id == project_id,
-                TaskCommentsModel.task_id == task_id,
-                TaskCommentsModel.comment_id == comment_id
-            )
-        )
-        comment = result.scalar_one_or_none()
-        return comment
-
-
     async def get_comment_by_id(self, comment_id: int) -> TaskCommentsModel | None:
         """Получить комментарий по ID."""
         result = await self.session.execute(

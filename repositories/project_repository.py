@@ -163,19 +163,6 @@ class ProjectRepository:
         return result.rowcount
 
 
-    async def get_managed_projects(self, admin_id: int) -> list[ProjectModel]:
-        """Проекты, где пользователь - владелец или администратор."""
-        result = await self.session.execute(
-            select(ProjectModel)
-            .join(ProjectMemberModel)
-            .where(
-                ProjectMemberModel.user_id == admin_id,
-                ProjectMemberModel.role_project.in_(['admin', 'curator'])
-            )
-        )
-        return result.scalars().all()
-
-
     async def get_projects_by_creator(self, admin_id: int, filter: ProjectFilter | None = None) -> list[ProjectModel]:
         """Проекты, где пользователь именно владелец."""
         query = select(ProjectModel).join(ProjectMemberModel, 
@@ -240,18 +227,6 @@ class ProjectRepository:
         return {"project": project_object, "members": members}
 
 
-    async def get_curators_list(self, project_id: int) -> list[ProjectMemberModel]:
-        """Строго кураторы (без владельца)."""
-        result = await self.session.execute(
-            select(ProjectMemberModel)
-            .where(
-                ProjectMemberModel.project_id == project_id,
-                ProjectMemberModel.role_project == "curator"
-            )
-        )
-        return result.scalars().all()
-
-
     async def get_user_projects(self, user_id: int, filter: ProjectFilter | None = None) -> list[ProjectModel]:
         """Получить все проекты пользователя."""
         query = select(ProjectModel).join(
@@ -278,32 +253,6 @@ class ProjectRepository:
         if filter:
             query = filter.filter(query)
         return await apaginate(self.session, query, params=params)
-
-
-    async def get_number_curators(self, project_id: int) -> int:
-        """Получить количество кураторов проекта."""
-        result = await self.session.execute(
-            select(func.count())
-            .select_from(ProjectMemberModel)
-            .where(
-                ProjectMemberModel.project_id == project_id,
-                ProjectMemberModel.role_project == "curator"
-            )
-        )
-        return result.scalar() or 0
-
-
-    async def get_number_members(self, project_id: int) -> int:
-        """Получить количество участников проекта."""
-        result = await self.session.execute(
-            select(func.count())
-            .select_from(ProjectMemberModel)
-            .where(
-                ProjectMemberModel.project_id == project_id,
-                ProjectMemberModel.role_project == 'member'
-            )
-        )
-        return result.scalar() or 0
 
 
     async def get_all_project_participants(self, project_id: int, filter: UserFilter | None = None, 

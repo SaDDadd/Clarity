@@ -59,11 +59,3 @@ async def delete_cache_by_pattern(pattern: str) -> int:
     except RedisError as e:
         """Место для логирования."""
     return deleted
-
-
-async def has_filter(filter: Filter | None = None) -> bool:
-    """Проверка работает ли пользователь с фильтрами."""
-    if filter is None:
-        return False 
-    data = filter.model_dump(exclude_none=True, exclude_unset=True)
-    return bool(data)

@@ -1,4 +1,4 @@
-from core.exceptions import NotFoundException
+from core.exceptions import NotFoundException, PermissionDeniedException
 from core.uow import UnitOfWork
 from cache.cache_keys import project_key, user_projects_pattern
 from cache.cache_service import delete_cache, delete_cache_by_pattern
@@ -12,6 +12,8 @@ async def update_member_role(uow: UnitOfWork, user_id: int, project_id: int,
     project = await uow.project.get_project_by_id(project_id)
     if not project:
         raise NotFoundException('Проект не найден!')
+    if not await uow.project.is_user_admin_or_curator(project_id, current_user.user_id):
+        raise PermissionDeniedException('Только админ и куратор могут обновлять роль!')
     if not await uow.project.is_user_in_project(project_id, user_id):
         raise NotFoundException('Пользователь не состоит в проекте!')
     current_role = await uow.project.get_user_role_in_project(project_id, user_id)
@@ -39,6 +41,8 @@ async def transfer_admin(uow: UnitOfWork, project_id: int, new_admin_id: int,
     project = await uow.project.get_project_by_id(project_id)
     if not project:
         raise NotFoundException('Проект не найден!')
+    if not await uow.project.is_user_admin(project_id, current_user.user_id):
+        raise PermissionDeniedException('Только админ может передать роль админа!')
     if not await uow.project.is_user_in_project(project_id, new_admin_id):
         raise NotFoundException('Новый администратор не состоит в проекте!')
     await uow.project.reassign_admin(project_id, new_admin_id)

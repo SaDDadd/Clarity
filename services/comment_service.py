@@ -19,6 +19,9 @@ async def update_comment(uow: UnitOfWork, project_id: int, task_id: int, comment
     if not await uow.task.is_task_in_project(project_id, task_id):
         raise NotFoundException('Задачи нет в проекте!')
     comment = await uow.comment.get_comment_by_id(comment_id)
+    if (not comment.author_id == current_user.user_id) or \
+            (not await uow.project.is_user_admin_or_curator(project_id, current_user.user_id)):
+        raise PermissionDeniedException('Только автор, куратор или админ могут изменять комментарий!')
     if comment is None:
         raise NotFoundException('Комментарий не найден!')
     if comment.project_id != project_id or comment.task_id != task_id:
@@ -87,6 +90,9 @@ async def delete_task_comment(uow: UnitOfWork, project_id: int, task_id: int, co
     if not await uow.task.is_task_in_project(project_id, task_id):
         raise NotFoundException('Задачи нет в проекте!')
     comment_info = await uow.comment.get_comment_by_id(comment_id)
+    if (not comment_info.author_id == current_user.user_id) or \
+        (not await uow.project.is_user_admin_or_curator(project_id, current_user.user_id)):
+        raise PermissionDeniedException('Только автор, куратор или дамин могут удалять комментарии!')
     if comment_info is None:
         raise NotFoundException('Комментарий не найден!')
     if comment_info.project_id != project_id or comment_info.task_id != task_id:
